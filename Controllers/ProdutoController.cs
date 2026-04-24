@@ -1,0 +1,174 @@
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using BackEndSite1.Context;
+using BackEndSite1.models;
+using BackEndSite1.Services;
+using BackEndSite1.Dtos;
+namespace BackEndSite1.Controllers
+
+
+{
+    [ApiController]
+    [Route("api/[controller]")]
+    public class ProdutoController : ControllerBase
+    {
+        private readonly OrganizadorContext _context;
+        private readonly CloudinaryService _cloudinaryService;
+
+        public ProdutoController(
+            OrganizadorContext context,
+            CloudinaryService cloudinaryService)
+        {
+            _context = context;
+            _cloudinaryService = cloudinaryService;
+        }
+
+        [HttpGet]
+        public async Task<ActionResult<IEnumerable<PRODUTOS>>> GetProdutos([FromQuery] int estabelecimentoId)
+        {
+            if (estabelecimentoId <= 0)
+            {
+                return BadRequest("Informe um estabelecimentoId valido.");
+            }
+
+            var produtos = await _context.PRODUTOS
+                .Where(p => p.EstabelecimentoId == estabelecimentoId)
+                .ToListAsync();
+            return Ok(produtos);
+        }
+
+        [HttpGet("{id}")]
+        public async Task<ActionResult<PRODUTOS>> GetProdutoById(int id, [FromQuery] int estabelecimentoId)
+        {
+            if (estabelecimentoId <= 0)
+            {
+                return BadRequest("Informe um estabelecimentoId valido.");
+            }
+
+            var produto = await _context.PRODUTOS
+                .FirstOrDefaultAsync(p => p.Id == id && p.EstabelecimentoId == estabelecimentoId);
+
+            if (produto == null)
+            {
+                return NotFound("Produto nao encontrado.");
+            }
+
+            return Ok(produto);
+        }
+
+        [HttpPost]
+        public async Task<ActionResult<PRODUTOS>> PostProduto([FromForm] ProdutoCreateDto dto)
+        {
+            if (dto.EstabelecimentoId <= 0)
+            {
+                return BadRequest("Informe um estabelecimentoId valido.");
+            }
+
+            if (dto.PrecoDeCusto <= 0 || dto.PrecoDeVenda <= 0)
+            {
+                return BadRequest("Precos devem ser maiores que zero.");
+            }
+
+            if (dto.Quantidade < 0)
+            {
+                return BadRequest("Quantidade nao pode ser negativa.");
+            }
+
+            string? imagemUrl = null;
+
+            if (dto.Imagem != null && dto.Imagem.Length > 0)
+            {
+                imagemUrl = await _cloudinaryService.UploadImagem(dto.Imagem);
+            }
+
+            var produto = new PRODUTOS
+            {
+                EstabelecimentoId = dto.EstabelecimentoId,
+                Categoria = dto.Categoria,
+                Nome = dto.Nome,
+                PrecoDeCusto = dto.PrecoDeCusto,
+                PrecoDeVenda = dto.PrecoDeVenda,
+                Quantidade = dto.Quantidade,
+                EstoqueMinimo = dto.EstoqueMinimo,
+                UnidadeMedida = dto.UnidadeMedida,
+                ImagemUrl = imagemUrl
+            };
+
+            _context.PRODUTOS.Add(produto);
+            await _context.SaveChangesAsync();
+
+            return CreatedAtAction(nameof(GetProdutoById), new { id = produto.Id }, produto);
+        }
+
+        [HttpPut("{id}")]
+        public async Task<IActionResult> PutProduto(int id, [FromForm] ProdutoCreateDto dto)
+        {
+            if (dto.EstabelecimentoId <= 0)
+            {
+                return BadRequest("Informe um estabelecimentoId valido.");
+            }
+
+            var produto = await _context.PRODUTOS
+                .FirstOrDefaultAsync(p => p.Id == id && p.EstabelecimentoId == dto.EstabelecimentoId);
+
+            if (produto == null)
+            {
+                return NotFound("Produto nao encontrado.");
+            }
+
+            if (dto.PrecoDeCusto <= 0 || dto.PrecoDeVenda <= 0)
+            {
+                return BadRequest("Precos devem ser maiores que zero.");
+            }
+
+            if (dto.Quantidade < 0)
+            {
+                return BadRequest("Quantidade nao pode ser negativa.");
+            }
+
+            produto.Nome = dto.Nome;
+            produto.Categoria = dto.Categoria;
+            produto.PrecoDeCusto = dto.PrecoDeCusto;
+            produto.PrecoDeVenda = dto.PrecoDeVenda;
+            produto.Quantidade = dto.Quantidade;
+            produto.EstoqueMinimo = dto.EstoqueMinimo;
+            produto.UnidadeMedida = dto.UnidadeMedida;
+            produto.EstabelecimentoId = dto.EstabelecimentoId;
+
+            if (dto.Imagem != null && dto.Imagem.Length > 0)
+            {
+                produto.ImagemUrl = await _cloudinaryService.UploadImagem(dto.Imagem);
+            }
+
+            await _context.SaveChangesAsync();
+
+            return NoContent();
+        }
+
+        [HttpDelete("{id}")]
+        public async Task<IActionResult> DeleteProduto(int id, [FromQuery] int estabelecimentoId)
+        {
+            if (estabelecimentoId <= 0)
+            {
+                return BadRequest("Informe um estabelecimentoId valido.");
+            }
+
+            var produto = await _context.PRODUTOS
+                .FirstOrDefaultAsync(p => p.Id == id && p.EstabelecimentoId == estabelecimentoId);
+            if (produto == null)
+            {
+                return NotFound("Produto nao encontrado.");
+            }
+
+            _context.PRODUTOS.Remove(produto);
+            await _context.SaveChangesAsync();
+
+            return NoContent();
+        }
+
+        private bool ProdutoExists(int id)
+        {
+            return _context.PRODUTOS.Any(p => p.Id == id);
+        }
+    }
+}
