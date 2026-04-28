@@ -70,11 +70,13 @@ using (var scope = app.Services.CreateScope())
     context.Database.ExecuteSqlRaw("ALTER TABLE \"estabelecimentos\" ADD COLUMN IF NOT EXISTS \"TaxaEntrega\" numeric NOT NULL DEFAULT 0;");
     context.Database.ExecuteSqlRaw("ALTER TABLE \"estabelecimentos\" ADD COLUMN IF NOT EXISTS \"HorarioInicio\" text NULL;");
     context.Database.ExecuteSqlRaw("ALTER TABLE \"estabelecimentos\" ADD COLUMN IF NOT EXISTS \"HorarioFim\" text NULL;");
+    context.Database.ExecuteSqlRaw("ALTER TABLE \"estabelecimentos\" ADD COLUMN IF NOT EXISTS \"ConfiguracaoJson\" text NULL;");
     context.Database.ExecuteSqlRaw("ALTER TABLE \"estabelecimentos\" ADD COLUMN IF NOT EXISTS \"TipoAcessoPermitido\" integer NOT NULL DEFAULT 2;");
     context.Database.ExecuteSqlRaw("ALTER TABLE \"estabelecimentos\" ADD COLUMN IF NOT EXISTS \"TemDelivery\" boolean NOT NULL DEFAULT true;");
     context.Database.ExecuteSqlRaw("ALTER TABLE \"estabelecimentos\" ADD COLUMN IF NOT EXISTS \"TemDashboard\" boolean NOT NULL DEFAULT true;");
     context.Database.ExecuteSqlRaw("ALTER TABLE \"estabelecimentos\" ADD COLUMN IF NOT EXISTS \"TemCliente\" boolean NOT NULL DEFAULT true;");
     context.Database.ExecuteSqlRaw("ALTER TABLE \"estabelecimentos\" ADD COLUMN IF NOT EXISTS \"TemPagamentoAutomatico\" boolean NOT NULL DEFAULT false;");
+    context.Database.ExecuteSqlRaw("ALTER TABLE \"estabelecimentos\" ADD COLUMN IF NOT EXISTS \"StatusLoja\" integer NOT NULL DEFAULT 0;");
     context.Database.ExecuteSqlRaw("ALTER TABLE \"estabelecimentos\" ADD COLUMN IF NOT EXISTS \"SenhaHash\" text NOT NULL DEFAULT '';");
     context.Database.ExecuteSqlRaw(@"
         DO $$
@@ -124,6 +126,32 @@ using (var scope = app.Services.CreateScope())
             ""PrecoDeVenda"" numeric NULL,
             CONSTRAINT ""FK_TAMANHOS_PRODUTO_PRODUTOS_ProdutoId"" FOREIGN KEY (""ProdutoId"") REFERENCES ""PRODUTOS""(""Id"") ON DELETE CASCADE
         );
+    ");
+
+    context.Database.ExecuteSqlRaw(@"
+        CREATE TABLE IF NOT EXISTS ""NotasFiscaisManuais"" (
+            ""Id"" serial PRIMARY KEY,
+            ""EstabelecimentoId"" integer NOT NULL,
+            ""PedidoId"" integer NOT NULL,
+            ""PrecisaEmitirNota"" boolean NOT NULL DEFAULT false,
+            ""Status"" integer NOT NULL DEFAULT 0,
+            ""Numero"" text NULL,
+            ""Serie"" text NULL,
+            ""ChaveAcesso"" text NULL,
+            ""PdfDanfePath"" text NULL,
+            ""XmlPath"" text NULL,
+            ""ObservacoesFiscais"" text NULL,
+            ""CriadoEm"" timestamp with time zone NOT NULL DEFAULT NOW(),
+            ""AtualizadoEm"" timestamp with time zone NOT NULL DEFAULT NOW(),
+            ""EmitidaEm"" timestamp with time zone NULL,
+            ""CanceladaEm"" timestamp with time zone NULL,
+            CONSTRAINT ""FK_NotasFiscaisManuais_HistoricoVendas_PedidoId"" FOREIGN KEY (""PedidoId"") REFERENCES ""HistoricoVendas""(""Id"") ON DELETE CASCADE
+        );
+    ");
+
+    context.Database.ExecuteSqlRaw(@"
+        CREATE INDEX IF NOT EXISTS ""IX_NotasFiscaisManuais_EstabelecimentoId_PedidoId""
+        ON ""NotasFiscaisManuais"" (""EstabelecimentoId"", ""PedidoId"");
     ");
 
     var storesWithoutSlug = context.estabelecimentos

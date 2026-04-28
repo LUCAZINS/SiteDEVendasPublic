@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { CanActivate, Router } from '@angular/router';
+import { ActivatedRouteSnapshot, CanActivate, Router } from '@angular/router';
 import { AuthService } from '../services/auth.service';
 import { UiService } from '../services/ui.service';
 
@@ -49,9 +49,16 @@ export class EstabelecimentoGuard implements CanActivate {
   private readonly router = inject(Router);
   private readonly ui = inject(UiService);
 
-  canActivate(): boolean {
+  canActivate(route: ActivatedRouteSnapshot): boolean {
     const sessao = this.auth.getSessao();
     if (this.auth.isEstabelecimento() && sessao?.podeAcessarPainel) {
+      const lojaId = Number(route.paramMap.get('lojaId') ?? 0);
+      if (lojaId > 0 && lojaId !== sessao.estabelecimentoId) {
+        this.ui.mostrarToast('Acesso restrito à loja logada', 'erro');
+        this.router.navigate([`/${sessao.estabelecimentoId}/PainelEstabelecimento/dashboard`]);
+        return false;
+      }
+
       return true;
     }
 
@@ -72,5 +79,52 @@ export class EstabelecimentoGuard implements CanActivate {
       case 'Inativo': return 'Sua conta está inativa.';
       default: return 'Acesso não autorizado.';
     }
+  }
+}
+
+@Injectable({
+  providedIn: 'root'
+})
+export class ClienteUrlGuard implements CanActivate {
+  private readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
+  private readonly ui = inject(UiService);
+
+  canActivate(route: ActivatedRouteSnapshot): boolean {
+    this.auth.restaurarSessao();
+
+    const lojaIdParam = String(route.paramMap.get('lojaId') ?? '').toLowerCase();
+    const rotasReservadas = new Set([
+      'dashboard',
+      'pedidos',
+      'produtos',
+      'categorias',
+      'clientes',
+      'perfis',
+      'financeiro',
+      'relatorios',
+      'pagamentos',
+      'notas-fiscais',
+      'configuracoes'
+    ]);
+
+    const sessao = this.auth.getSessao();
+
+    if (rotasReservadas.has(lojaIdParam) || !/^\d+$/.test(lojaIdParam)) {
+      if (sessao?.tipoAcesso === 'Estabelecimento' && sessao.estabelecimentoId) {
+        this.router.navigate([`/${sessao.estabelecimentoId}/PainelEstabelecimento/dashboard`]);
+      } else {
+        this.router.navigate(['/login']);
+      }
+      return false;
+    }
+
+    if (sessao?.estabelecimentoId === Number(lojaIdParam)) {
+      return true;
+    }
+
+    this.ui.mostrarToast('Faça login antes de acessar o cardápio da loja', 'aviso');
+    this.router.navigate(['/login']);
+    return false;
   }
 }

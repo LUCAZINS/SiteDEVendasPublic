@@ -25,7 +25,7 @@ export interface MenuItem {
       <nav class="sidebar-nav">
         <a
           *ngFor="let item of menu"
-          [routerLink]="item.rota"
+          [routerLink]="montarRota(item.rota)"
           routerLinkActive="active"
           [routerLinkActiveOptions]="{ exact: true }"
           class="nav-item"
@@ -48,6 +48,7 @@ export interface MenuItem {
 })
 export class SidebarComponent {
   @Input() collapsed = false;
+  @Input() rotaBase = '';
   @Output() onToggle = new EventEmitter<void>();
   @Output() onLogout = new EventEmitter<void>();
 
@@ -64,4 +65,12 @@ export class SidebarComponent {
     { label: 'Notas Fiscais', icon: '📄', rota: '/notas-fiscais' },
     { label: 'Configurações', icon: '⚙️', rota: '/configuracoes' }
   ];
+
+  montarRota(rota: string): string {
+    if (!this.rotaBase) {
+      return rota;
+    }
+
+    return `${this.rotaBase}${rota}`;
+  }
 }

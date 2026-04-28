@@ -31,6 +31,7 @@ export interface LoginResponse {
   tipoAcesso: TipoAcesso;
   tipoAcessoPermitido: TipoAcesso;
   estabelecimentoId: number | null;
+  slug?: string | null;
   email: string;
   nome: string;
   imagemUrl?: string | null;
@@ -66,6 +67,7 @@ export interface Estabelecimento {
   temCliente: boolean;
   temPagamentoAutomatico: boolean;
   status: StatusEstabelecimento;
+  statusLoja: StatusLoja;
   configuracaoInicialConcluida: boolean;
 }
 
@@ -255,6 +257,39 @@ export interface NotaFiscal {
   dataEmissao: Date;
   dataCancelamento?: Date;
   status: 'Emitida' | 'Cancelada';
+}
+
+export type StatusNotaFiscalManual = 'NaoSolicitada' | 'Pendente' | 'EmitidaManualmente' | 'Cancelada';
+
+export interface PedidoFiscalResumo {
+  id: number;
+  clienteId: number;
+  dataVenda: string;
+  nomeProduto?: string | null;
+  quantidade: number;
+  valorUnitario: number;
+  total: number;
+  statusPedido: string;
+  ultimaNota?: NotaFiscalManual | null;
+}
+
+export interface NotaFiscalManual {
+  id: number;
+  estabelecimentoId: number;
+  pedidoId: number;
+  precisaEmitirNota: boolean;
+  status: StatusNotaFiscalManual;
+  numero?: string | null;
+  serie?: string | null;
+  chaveAcesso?: string | null;
+  temPdfDanfe: boolean;
+  temXml: boolean;
+  observacoesFiscais?: string | null;
+  criadoEm: string;
+  atualizadoEm: string;
+  emitidaEm?: string | null;
+  canceladaEm?: string | null;
+  pedido?: PedidoFiscalResumo | null;
 }
 
 export interface Pagamento {

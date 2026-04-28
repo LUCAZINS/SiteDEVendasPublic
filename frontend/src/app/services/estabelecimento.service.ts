@@ -16,6 +16,9 @@ export class EstabelecimentoService {
   private estabelecimento$ = new BehaviorSubject<Estabelecimento | null>(null);
   private config$ = new BehaviorSubject<ConfiguracaoLoja | null>(null);
   private statusLoja$ = new BehaviorSubject<StatusLoja>('Fechado');
+  private manualStatusOverride: StatusLoja | null = null;
+  private statusPersistido: StatusLoja | null = null;
+  private atualizandoStatus = false;
 
   getSessao$(): Observable<LoginResponse | null> {
     return this.sessao$.asObservable();
@@ -130,36 +133,15 @@ export class EstabelecimentoService {
 
   async carregarEstabelecimento(id: number): Promise<void> {
     try {
-      // TODO: criar endpoint GET /api/Estabelecimento/{id}
-      // Por enquanto, usar dados da sessão
-      const sessao = this.sessao$.value;
-      if (sessao) {
-        const estabelecimento: Estabelecimento = {
-          id,
-          estabelecimentoId: id,
-          nome: 'Lanchonete XYZ',
-          email: sessao.email,
-          slug: 'lanchonete-xyz',
-          googleId: '',
-          corTema: '#FF6B6B',
-          taxaEntrega: 5.00,
-          telefone: '(11) 98765-4321',
-          endereco: 'Rua das Flores, 123 - SP',
-          instagram: '@lanchonete.xyz',
-          whatsapp: '5511987654321',
-          raioEntrega: 5,
-          tempoMedioPreparo: 30,
-          logo: '',
-          banner: '',
-          tipoAcessoPermitido: 'Estabelecimento',
-          temDelivery: true,
-          temDashboard: true,
-          temCliente: true,
-          temPagamentoAutomatico: true,
-          status: 'Aprovado',
-          configuracaoInicialConcluida: true
-        };
-        this.estabelecimento$.next(estabelecimento);
+      const estabelecimento = await firstValueFrom(
+        this.http.get<Estabelecimento>(`${this.apiBase}/Estabelecimento/${id}`)
+      );
+
+      this.estabelecimento$.next(estabelecimento);
+      if (estabelecimento.statusLoja) {
+        this.statusPersistido = estabelecimento.statusLoja;
+        this.manualStatusOverride = this.ehStatusManual(estabelecimento.statusLoja) ? estabelecimento.statusLoja : null;
+        this.statusLoja$.next(estabelecimento.statusLoja);
       }
     } catch (error: any) {
       console.error('Erro ao carregar estabelecimento:', error);
@@ -168,86 +150,29 @@ export class EstabelecimentoService {
 
   async carregarConfiguracao(estabelecimentoId: number): Promise<void> {
     try {
-      // TODO: criar endpoint GET /api/Estabelecimento/{id}/configuracao
-      // Por enquanto usar mock
-      const config: ConfiguracaoLoja = {
-        estabelecimentoId,
-        logo: '',
-        banner: '',
-        nome: 'Lanchonete XYZ',
-        whatsapp: '5511987654321',
-        instagram: '@lanchonete.xyz',
-        endereco: 'Rua das Flores, 123 - SP',
-        taxaEntrega: 5.00,
-        raioEntrega: 5,
-        tempoMedioPreparo: 30,
-        aceitarPedidosAgendados: true,
-        aceitarPedidosAte: 30,
-        abrirAutomaticamente: true,
-        fecharAutomaticamente: true,
-        horarios: [
-          {
-            diaSemana: 'Segunda',
-            aberto: true,
-            horarioAbertura: '08:00',
-            horarioFechamento: '22:00',
-            temIntervalo: false
-          },
-          {
-            diaSemana: 'Terça',
-            aberto: true,
-            horarioAbertura: '08:00',
-            horarioFechamento: '22:00',
-            temIntervalo: false
-          },
-          {
-            diaSemana: 'Quarta',
-            aberto: true,
-            horarioAbertura: '08:00',
-            horarioFechamento: '22:00',
-            temIntervalo: false
-          },
-          {
-            diaSemana: 'Quinta',
-            aberto: true,
-            horarioAbertura: '08:00',
-            horarioFechamento: '22:00',
-            temIntervalo: false
-          },
-          {
-            diaSemana: 'Sexta',
-            aberto: true,
-            horarioAbertura: '08:00',
-            horarioFechamento: '23:00',
-            temIntervalo: false
-          },
-          {
-            diaSemana: 'Sábado',
-            aberto: true,
-            horarioAbertura: '10:00',
-            horarioFechamento: '23:00',
-            temIntervalo: false
-          },
-          {
-            diaSemana: 'Domingo',
-            aberto: true,
-            horarioAbertura: '10:00',
-            horarioFechamento: '22:00',
-            temIntervalo: false
-          }
-        ]
-      };
-      this.config$.next(config);
+      const config = await firstValueFrom(
+        this.http.get<ConfiguracaoLoja>(`${this.apiBase}/Estabelecimento/${estabelecimentoId}/configuracao`)
+      );
+
+      this.config$.next(this.normalizarConfiguracao(config));
+      this.sincronizarStatusComHorarioAtual();
     } catch (error: any) {
       console.error('Erro ao carregar configuração:', error);
+      const config: ConfiguracaoLoja = this.criarConfiguracaoPadrao(estabelecimentoId);
+      this.config$.next(this.normalizarConfiguracao(config));
+      this.sincronizarStatusComHorarioAtual();
     }
   }
 
   async salvarConfiguracao(config: ConfiguracaoLoja): Promise<void> {
     try {
-      // TODO: criar endpoint POST /api/Estabelecimento/{id}/configuracao
-      this.config$.next(config);
+      await firstValueFrom(
+        this.http.put(`${this.apiBase}/Estabelecimento/${config.estabelecimentoId}/configuracao`, config)
+      );
+
+      this.config$.next(this.normalizarConfiguracao(config));
       localStorage.setItem('quiosque-config', JSON.stringify(config));
+      this.sincronizarStatusComHorarioAtual();
       this.ui.mostrarToast('Configurações salvas com sucesso!', 'sucesso');
     } catch (error: any) {
       this.ui.mostrarToast('Erro ao salvar configurações', 'erro');
@@ -255,11 +180,25 @@ export class EstabelecimentoService {
     }
   }
 
+  async removerConfiguracao(estabelecimentoId: number): Promise<void> {
+    try {
+      await firstValueFrom(
+        this.http.delete(`${this.apiBase}/Estabelecimento/${estabelecimentoId}/configuracao`)
+      );
+
+      this.config$.next(null);
+      localStorage.removeItem('quiosque-config');
+      this.ui.mostrarToast('Configuração removida com sucesso!', 'aviso');
+    } catch (error: any) {
+      this.ui.mostrarToast('Erro ao remover configuração', 'erro');
+      throw error;
+    }
+  }
+
   async abrirExpediente(): Promise<void> {
     try {
-      // TODO: criar endpoint POST /api/Estabelecimento/{id}/abrir-expediente
-      this.statusLoja$.next('Aberto');
-      localStorage.setItem('quiosque-loja-status', 'Aberto');
+      this.manualStatusOverride = 'Aberto';
+      await this.persistirStatusLoja('Aberto');
       this.ui.mostrarToast('Loja aberta com sucesso!', 'sucesso');
     } catch (error: any) {
       this.ui.mostrarToast('Erro ao abrir expediente', 'erro');
@@ -269,9 +208,8 @@ export class EstabelecimentoService {
 
   async encerrarExpediente(): Promise<void> {
     try {
-      // TODO: criar endpoint POST /api/Estabelecimento/{id}/encerrar-expediente
-      this.statusLoja$.next('EncerradoManualmente');
-      localStorage.setItem('quiosque-loja-status', 'EncerradoManualmente');
+      this.manualStatusOverride = 'EncerradoManualmente';
+      await this.persistirStatusLoja('EncerradoManualmente');
       this.ui.mostrarToast('Expediente encerrado!', 'aviso');
     } catch (error: any) {
       this.ui.mostrarToast('Erro ao encerrar expediente', 'erro');
@@ -281,9 +219,8 @@ export class EstabelecimentoService {
 
   async pausarTemporariamente(): Promise<void> {
     try {
-      // TODO: criar endpoint POST /api/Estabelecimento/{id}/pausar
-      this.statusLoja$.next('Pausado');
-      localStorage.setItem('quiosque-loja-status', 'Pausado');
+      this.manualStatusOverride = 'Pausado';
+      await this.persistirStatusLoja('Pausado');
       this.ui.mostrarToast('Loja pausada temporariamente', 'aviso');
     } catch (error: any) {
       this.ui.mostrarToast('Erro ao pausar loja', 'erro');
@@ -293,9 +230,8 @@ export class EstabelecimentoService {
 
   async reabrirLoja(): Promise<void> {
     try {
-      // TODO: criar endpoint POST /api/Estabelecimento/{id}/reabrir
-      this.statusLoja$.next('Aberto');
-      localStorage.setItem('quiosque-loja-status', 'Aberto');
+      this.manualStatusOverride = 'Aberto';
+      await this.persistirStatusLoja('Aberto');
       this.ui.mostrarToast('Loja reaberта com sucesso!', 'sucesso');
     } catch (error: any) {
       this.ui.mostrarToast('Erro ao reabrir loja', 'erro');
@@ -308,22 +244,202 @@ export class EstabelecimentoService {
     this.estabelecimento$.next(null);
     this.config$.next(null);
     this.statusLoja$.next('Fechado');
+    this.manualStatusOverride = null;
+    this.statusPersistido = null;
     localStorage.removeItem('quiosque-estabelecimento-session');
     localStorage.removeItem('quiosque-config');
     localStorage.removeItem('quiosque-loja-status');
   }
 
   restaurarSessao(): void {
-    const sessaoSalva = localStorage.getItem('quiosque-estabelecimento-session');
-    const statusSalvo = localStorage.getItem('quiosque-loja-status') as StatusLoja | null;
+    const sessaoSalva = localStorage.getItem('quiosque-estabelecimento-session') ?? localStorage.getItem('quiosque-session');
     
     if (sessaoSalva) {
       const sessao = JSON.parse(sessaoSalva) as LoginResponse;
       this.sessao$.next(sessao);
-      
-      if (statusSalvo) {
-        this.statusLoja$.next(statusSalvo);
+      this.manualStatusOverride = null;
+      localStorage.removeItem('quiosque-loja-status');
+
+      if (sessao.estabelecimentoId) {
+        void this.carregarEstabelecimento(sessao.estabelecimentoId);
+        void this.carregarConfiguracao(sessao.estabelecimentoId);
       }
     }
+  }
+
+  sincronizarStatusComHorarioAtual(): void {
+    if (this.manualStatusOverride) {
+      void this.persistirStatusLoja(this.manualStatusOverride);
+      return;
+    }
+
+    const config = this.config$.value;
+    if (!config || !config.horarios || config.horarios.length === 0) {
+      void this.persistirStatusLoja('Fechado');
+      return;
+    }
+
+    const hoje = this.diaSemanaAtual();
+    const horarioHoje = config.horarios.find(h => this.normalizarDiaSemana(h.diaSemana) === hoje);
+    if (!horarioHoje || !horarioHoje.aberto) {
+      if (config.fecharAutomaticamente !== false) {
+        void this.persistirStatusLoja('Fechado');
+      }
+      return;
+    }
+
+    const agora = this.minutosAgora();
+    const abertura = this.horaParaMinutos(horarioHoje.horarioAbertura);
+    const fechamento = this.horaParaMinutos(horarioHoje.horarioFechamento);
+    if (abertura === null || fechamento === null) {
+      void this.persistirStatusLoja('Fechado');
+      return;
+    }
+
+    const estaNoHorario = this.estaDentroDoPeriodo(agora, abertura, fechamento);
+    if (!estaNoHorario) {
+      void this.persistirStatusLoja('Fechado');
+      return;
+    }
+
+    if (horarioHoje.temIntervalo) {
+      const intervaloInicio = this.horaParaMinutos(horarioHoje.intervaloFechaAs ?? null);
+      const intervaloFim = this.horaParaMinutos(horarioHoje.intervaloReabreAs ?? null);
+      if (intervaloInicio !== null && intervaloFim !== null && this.estaDentroDoPeriodo(agora, intervaloInicio, intervaloFim)) {
+        void this.persistirStatusLoja('Fechado');
+        return;
+      }
+    }
+
+    if (this.statusLoja$.value === 'Aberto' || config.abrirAutomaticamente !== false) {
+      void this.persistirStatusLoja('Aberto');
+    }
+  }
+
+  private async persistirStatusLoja(status: StatusLoja): Promise<void> {
+    this.statusLoja$.next(status);
+
+    const estabelecimentoId = this.config$.value?.estabelecimentoId
+      ?? this.estabelecimento$.value?.id
+      ?? this.estabelecimento$.value?.estabelecimentoId
+      ?? this.sessao$.value?.estabelecimentoId
+      ?? null;
+
+    if (!estabelecimentoId || this.atualizandoStatus || this.statusPersistido === status) {
+      return;
+    }
+
+    this.atualizandoStatus = true;
+    try {
+      const atualizado = await firstValueFrom(
+        this.http.put<Estabelecimento>(`${this.apiBase}/Estabelecimento/${estabelecimentoId}/status-loja`, { statusLoja: status })
+      );
+
+      this.statusPersistido = status;
+      this.estabelecimento$.next({
+        ...(this.estabelecimento$.value ?? atualizado),
+        statusLoja: status
+      });
+    } finally {
+      this.atualizandoStatus = false;
+    }
+  }
+
+  private ehStatusManual(status: StatusLoja): boolean {
+    return status === 'Pausado' || status === 'EncerradoManualmente';
+  }
+
+  private diaSemanaAtual(): string {
+    const dias = ['Domingo', 'Segunda', 'Terca', 'Quarta', 'Quinta', 'Sexta', 'Sabado'];
+    return dias[new Date().getDay()];
+  }
+
+  private normalizarConfiguracao(config: ConfiguracaoLoja): ConfiguracaoLoja {
+    return {
+      ...config,
+      horarios: (config.horarios ?? []).map(h => ({
+        ...h,
+        diaSemana: this.diaSemanaLegivel(h.diaSemana) as any
+      }))
+    };
+  }
+
+  private normalizarDiaSemana(dia: string): string {
+    return dia
+      .replace('TerÃ§a', 'Terca')
+      .replace('Terça', 'Terca')
+      .replace('SÃ¡bado', 'Sabado')
+      .replace('Sábado', 'Sabado')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '');
+  }
+
+  private diaSemanaLegivel(dia: string): string {
+    const normalizado = this.normalizarDiaSemana(dia);
+    const mapa: Record<string, string> = {
+      Domingo: 'Domingo',
+      Segunda: 'Segunda',
+      Terca: 'Terça',
+      Quarta: 'Quarta',
+      Quinta: 'Quinta',
+      Sexta: 'Sexta',
+      Sabado: 'Sábado'
+    };
+
+    return mapa[normalizado] ?? dia;
+  }
+
+  private minutosAgora(): number {
+    const agora = new Date();
+    return (agora.getHours() * 60) + agora.getMinutes();
+  }
+
+  private horaParaMinutos(hora: string | null): number | null {
+    if (!hora || !hora.includes(':')) {
+      return null;
+    }
+
+    const [h, m] = hora.split(':').map(v => Number(v));
+    if (Number.isNaN(h) || Number.isNaN(m)) {
+      return null;
+    }
+
+    return (h * 60) + m;
+  }
+
+  private estaDentroDoPeriodo(agora: number, inicio: number, fim: number): boolean {
+    if (inicio <= fim) {
+      return agora >= inicio && agora <= fim;
+    }
+
+    return agora >= inicio || agora <= fim;
+  }
+
+  private criarConfiguracaoPadrao(estabelecimentoId: number): ConfiguracaoLoja {
+    return {
+      estabelecimentoId,
+      logo: '',
+      banner: '',
+      nome: '',
+      whatsapp: '',
+      instagram: '',
+      endereco: '',
+      taxaEntrega: 0,
+      raioEntrega: 0,
+      tempoMedioPreparo: 0,
+      aceitarPedidosAgendados: true,
+      aceitarPedidosAte: 30,
+      abrirAutomaticamente: true,
+      fecharAutomaticamente: true,
+      horarios: [
+        { diaSemana: 'Segunda', aberto: true, horarioAbertura: '08:00', horarioFechamento: '22:00', temIntervalo: false },
+        { diaSemana: 'Terça', aberto: true, horarioAbertura: '08:00', horarioFechamento: '22:00', temIntervalo: false },
+        { diaSemana: 'Quarta', aberto: true, horarioAbertura: '08:00', horarioFechamento: '22:00', temIntervalo: false },
+        { diaSemana: 'Quinta', aberto: true, horarioAbertura: '08:00', horarioFechamento: '22:00', temIntervalo: false },
+        { diaSemana: 'Sexta', aberto: true, horarioAbertura: '08:00', horarioFechamento: '23:00', temIntervalo: false },
+        { diaSemana: 'Sábado', aberto: true, horarioAbertura: '10:00', horarioFechamento: '23:00', temIntervalo: false },
+        { diaSemana: 'Domingo', aberto: true, horarioAbertura: '10:00', horarioFechamento: '22:00', temIntervalo: false }
+      ]
+    };
   }
 }

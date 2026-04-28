@@ -17,39 +17,157 @@ namespace BackEndSite1.Controllers
         }
 
         [HttpGet("lojas/{slug}")]
-        public async Task<IActionResult> GetLojaPorSlug(string slug)
+        public async Task<IActionResult> GetLojaPorSlug(string slug, [FromQuery] int estabelecimentoId)
         {
-            var loja = await BuscarLojaAprovadaPorSlug(slug);
+            var loja = await BuscarLojaPorSlug(slug, estabelecimentoId);
             if (loja == null)
             {
                 return NotFound("Loja nao encontrada.");
             }
 
-            return Ok(loja);
+            return Ok(new
+            {
+                loja.Id,
+                loja.Nome,
+                loja.Slug,
+                loja.ImagemUrl,
+                loja.CorTema,
+                loja.TaxaEntrega,
+                loja.Endereco,
+                loja.Telefone,
+                loja.StatusLoja,
+                loja.StatusOnline
+            });
+        }
+
+        [HttpGet("lojas/id/{estabelecimentoId}")]
+        public async Task<IActionResult> GetLojaPorId(int estabelecimentoId)
+        {
+            var loja = await _context.estabelecimentos
+                .FirstOrDefaultAsync(x => x.Id == estabelecimentoId);
+
+            if (loja == null)
+            {
+                return NotFound("Loja nao encontrada.");
+            }
+
+            return Ok(MapLojaPublica(loja));
         }
 
         [HttpGet("produtos/{slug}")]
-        public async Task<IActionResult> GetProdutosPorSlug(string slug)
+        public async Task<IActionResult> GetProdutosPorSlug(string slug, [FromQuery] int estabelecimentoId)
         {
-            var loja = await BuscarLojaAprovadaPorSlug(slug);
+            var loja = await BuscarLojaPorSlug(slug, estabelecimentoId);
             if (loja == null)
             {
                 return NotFound("Loja nao encontrada.");
             }
 
             var produtos = await _context.PRODUTOS
-                .Where(x => x.EstabelecimentoId == loja.Id)
+                .Where(x => x.EstabelecimentoId == loja.Id && x.Status == models.EnumStatusProduto.Ativo)
                 .OrderBy(x => x.Categoria)
                 .ThenBy(x => x.Nome)
+                .Select(x => new
+                {
+                    x.Id,
+                    x.EstabelecimentoId,
+                    x.Categoria,
+                    x.Nome,
+                    x.Descricao,
+                    x.PrecoDeVenda,
+                    x.Quantidade,
+                    x.Status,
+                    x.ImagemUrl
+                })
                 .ToListAsync();
 
             return Ok(produtos);
         }
 
-        [HttpGet("pedidos/{slug}")]
-        public async Task<IActionResult> GetPedidosPorSlug(string slug)
+        [HttpGet("produtos/estabelecimento/{estabelecimentoId}")]
+        public async Task<IActionResult> GetProdutosPorEstabelecimentoId(int estabelecimentoId)
         {
-            var loja = await BuscarLojaAprovadaPorSlug(slug);
+            var lojaExiste = await _context.estabelecimentos
+                .AnyAsync(x => x.Id == estabelecimentoId);
+
+            if (!lojaExiste)
+            {
+                return NotFound("Loja nao encontrada.");
+            }
+
+            var produtos = await _context.PRODUTOS
+                .Where(x => x.EstabelecimentoId == estabelecimentoId && x.Status == models.EnumStatusProduto.Ativo)
+                .OrderBy(x => x.Categoria)
+                .ThenBy(x => x.Nome)
+                .Select(x => new
+                {
+                    x.Id,
+                    x.EstabelecimentoId,
+                    x.Categoria,
+                    x.Nome,
+                    x.Descricao,
+                    x.PrecoDeVenda,
+                    x.Quantidade,
+                    x.Status,
+                    x.ImagemUrl
+                })
+                .ToListAsync();
+
+            return Ok(produtos);
+        }
+
+        [HttpGet("categorias/{slug}")]
+        public async Task<IActionResult> GetCategoriasPorSlug(string slug, [FromQuery] int estabelecimentoId)
+        {
+            var loja = await BuscarLojaPorSlug(slug, estabelecimentoId);
+            if (loja == null)
+            {
+                return NotFound("Loja nao encontrada.");
+            }
+
+            var categorias = await _context.CATEGORIAS
+                .Where(x => x.EstabelecimentoId == loja.Id)
+                .OrderBy(x => x.Nome)
+                .Select(x => new
+                {
+                    x.Id,
+                    x.Nome,
+                    x.ImagemUrl
+                })
+                .ToListAsync();
+
+            return Ok(categorias);
+        }
+
+        [HttpGet("categorias/estabelecimento/{estabelecimentoId}")]
+        public async Task<IActionResult> GetCategoriasPorEstabelecimentoId(int estabelecimentoId)
+        {
+            var lojaExiste = await _context.estabelecimentos
+                .AnyAsync(x => x.Id == estabelecimentoId);
+
+            if (!lojaExiste)
+            {
+                return NotFound("Loja nao encontrada.");
+            }
+
+            var categorias = await _context.CATEGORIAS
+                .Where(x => x.EstabelecimentoId == estabelecimentoId)
+                .OrderBy(x => x.Nome)
+                .Select(x => new
+                {
+                    x.Id,
+                    x.Nome,
+                    x.ImagemUrl
+                })
+                .ToListAsync();
+
+            return Ok(categorias);
+        }
+
+        [HttpGet("pedidos/{slug}")]
+        public async Task<IActionResult> GetPedidosPorSlug(string slug, [FromQuery] int estabelecimentoId)
+        {
+            var loja = await BuscarLojaPorSlug(slug, estabelecimentoId);
             if (loja == null)
             {
                 return NotFound("Loja nao encontrada.");
@@ -64,9 +182,9 @@ namespace BackEndSite1.Controllers
         }
 
         [HttpGet("relatorios/{slug}")]
-        public async Task<IActionResult> GetRelatoriosPorSlug(string slug)
+        public async Task<IActionResult> GetRelatoriosPorSlug(string slug, [FromQuery] int estabelecimentoId)
         {
-            var loja = await BuscarLojaAprovadaPorSlug(slug);
+            var loja = await BuscarLojaPorSlug(slug, estabelecimentoId);
             if (loja == null)
             {
                 return NotFound("Loja nao encontrada.");
@@ -120,14 +238,34 @@ namespace BackEndSite1.Controllers
             });
         }
 
-        private async Task<models.Estabelecimento?> BuscarLojaAprovadaPorSlug(string slug)
+        private async Task<models.Estabelecimento?> BuscarLojaPorSlug(string slug, int estabelecimentoId)
         {
-            var normalized = SlugHelper.Generate(slug);
+            if (estabelecimentoId <= 0)
+            {
+                return null;
+            }
+
+            if (int.TryParse(slug, out var lojaId) && lojaId != estabelecimentoId)
+            {
+                return null;
+            }
 
             var loja = await _context.estabelecimentos
-                .FirstOrDefaultAsync(x => x.Slug == normalized && x.Status == models.EnumStatusEstabelecimento.Aprovado);
+                .FirstOrDefaultAsync(x => x.Id == estabelecimentoId);
 
             if (loja == null)
+            {
+                return null;
+            }
+
+            var normalized = SlugHelper.Generate(slug);
+            var nomeSemEspaco = loja.Nome.Replace(" ", "", StringComparison.OrdinalIgnoreCase);
+            var slugSemEspaco = slug.Replace(" ", "", StringComparison.OrdinalIgnoreCase);
+            var correspondeAoEndereco = loja.Id.ToString() == slug
+                || loja.Slug == normalized
+                || string.Equals(nomeSemEspaco, slugSemEspaco, StringComparison.OrdinalIgnoreCase);
+
+            if (!correspondeAoEndereco)
             {
                 return null;
             }
@@ -139,6 +277,23 @@ namespace BackEndSite1.Controllers
             }
 
             return loja;
+        }
+
+        private static object MapLojaPublica(models.Estabelecimento loja)
+        {
+            return new
+            {
+                loja.Id,
+                loja.Nome,
+                loja.Slug,
+                loja.ImagemUrl,
+                loja.CorTema,
+                loja.TaxaEntrega,
+                loja.Endereco,
+                loja.Telefone,
+                loja.StatusLoja,
+                loja.StatusOnline
+            };
         }
 
         private async Task<string> GarantirSlugUnico(string baseValue, int currentId)

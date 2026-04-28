@@ -89,6 +89,9 @@ namespace BackEndSite1.Migrations
                     b.Property<bool>("ConfiguracaoInicialConcluida")
                         .HasColumnType("boolean");
 
+                    b.Property<string>("ConfiguracaoJson")
+                        .HasColumnType("text");
+
                     b.Property<string>("CorTema")
                         .IsRequired()
                         .HasColumnType("text");
@@ -132,6 +135,9 @@ namespace BackEndSite1.Migrations
                         .HasColumnType("text");
 
                     b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("StatusLoja")
                         .HasColumnType("integer");
 
                     b.Property<decimal>("TaxaEntrega")
@@ -259,6 +265,65 @@ namespace BackEndSite1.Migrations
                     b.ToTable("ItensCompra");
                 });
 
+            modelBuilder.Entity("BackEndSite1.models.NotaFiscalManual", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("AtualizadoEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("CanceladaEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ChaveAcesso")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("CriadoEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("EmitidaEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("EstabelecimentoId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Numero")
+                        .HasColumnType("text");
+
+                    b.Property<string>("ObservacoesFiscais")
+                        .HasColumnType("text");
+
+                    b.Property<string>("PdfDanfePath")
+                        .HasColumnType("text");
+
+                    b.Property<int>("PedidoId")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("PrecisaEmitirNota")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Serie")
+                        .HasColumnType("text");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("XmlPath")
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PedidoId");
+
+                    b.HasIndex("EstabelecimentoId", "PedidoId");
+
+                    b.ToTable("NotasFiscaisManuais");
+                });
+
             modelBuilder.Entity("BackEndSite1.models.PRODUTOS", b =>
                 {
                     b.Property<int>("Id")
@@ -360,6 +425,17 @@ namespace BackEndSite1.Migrations
                         .HasForeignKey("ClienteId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("BackEndSite1.models.NotaFiscalManual", b =>
+                {
+                    b.HasOne("BackEndSite1.models.HistoricoVendas", "Pedido")
+                        .WithMany()
+                        .HasForeignKey("PedidoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Pedido");
                 });
 
             modelBuilder.Entity("BackEndSite1.models.PRODUTOS", b =>

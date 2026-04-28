@@ -7,6 +7,7 @@ namespace BackEndSite1.Dtos
         public string Mensagem { get; set; } = string.Empty;
         public EnumTipoAcesso TipoAcesso { get; set; }
         public int? EstabelecimentoId { get; set; }
+        public string? Slug { get; set; }
         public string Email { get; set; } = string.Empty;
         public string Nome { get; set; } = string.Empty;
         public string? ImagemUrl { get; set; }

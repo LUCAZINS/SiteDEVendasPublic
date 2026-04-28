@@ -17,6 +17,7 @@ namespace BackEndSite1.Context
         public DbSet<CATEGORIAS> CATEGORIAS { get; set; }
         public DbSet<TAMANHOS_PRODUTO> TAMANHOS_PRODUTO { get; set; }
         public DbSet<Estabelecimento> estabelecimentos { get; set; }
+        public DbSet<NotaFiscalManual> NotasFiscaisManuais { get; set; }
 
         // Configura as propriedades do modelo para melhor compatibilidade com banco de dados.
         protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -44,6 +45,15 @@ namespace BackEndSite1.Context
             modelBuilder.Entity<TAMANHOS_PRODUTO>()
                 .Property(t => t.PrecoDeVenda)
                 .HasPrecision(10, 2);
+
+            modelBuilder.Entity<NotaFiscalManual>()
+                .HasOne(n => n.Pedido)
+                .WithMany()
+                .HasForeignKey(n => n.PedidoId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            modelBuilder.Entity<NotaFiscalManual>()
+                .HasIndex(n => new { n.EstabelecimentoId, n.PedidoId });
         }
     }
 }

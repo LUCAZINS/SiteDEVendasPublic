@@ -5,7 +5,7 @@ import { EstabelecimentoService } from '../services/estabelecimento.service';
 import { AuthService } from '../services/auth.service';
 import { DashboardService } from '../services/produtos.service';
 import { PedidosService } from '../services/pedidos.service';
-import { DashboardMetricas, VendasPorPeriodo, ProdutoMaisVendido, Pedido } from '../models';
+import { ConfiguracaoLoja, DashboardMetricas, VendasPorPeriodo, ProdutoMaisVendido, Pedido, StatusLoja } from '../models';
 import { Subject } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
 
@@ -46,7 +46,7 @@ import { takeUntil } from 'rxjs/operators';
 
           <div class="time-info">
             <p>Horário atual: <strong>{{ horaAtual }}</strong></p>
-            <p *ngIf="statusLoja === 'Aberto'">Próximo fechamento: <strong>22:00</strong></p>
+            <p *ngIf="statusLoja === 'Aberto' && proximoFechamento">Próximo fechamento: <strong>{{ proximoFechamento }}</strong></p>
           </div>
         </div>
       </section>
@@ -204,12 +204,21 @@ export class DashboardComponent implements OnInit, OnDestroy {
   vendasPorPeriodo: VendasPorPeriodo[] = [];
   produtosMaisVendidos: ProdutoMaisVendido[] = [];
   pedidosRecentes: Pedido[] = [];
-  statusLoja = 'Aberto';
+  statusLoja: StatusLoja = 'Fechado';
   horaAtual = '';
+  proximoFechamento = '';
+  private configuracao: ConfiguracaoLoja | null = null;
+  private relogioId: ReturnType<typeof setInterval> | null = null;
 
   ngOnInit(): void {
     this.statusLoja$.pipe(takeUntil(this.destroy$)).subscribe(status => {
       this.statusLoja = status;
+      this.atualizarProximoFechamento();
+    });
+
+    this.estabelecimento.getConfiguracao$().pipe(takeUntil(this.destroy$)).subscribe(config => {
+      this.configuracao = config;
+      this.atualizarProximoFechamento();
     });
 
     this.dashboard.getMetricas$().pipe(takeUntil(this.destroy$)).subscribe(metricas => {
@@ -247,10 +256,14 @@ export class DashboardComponent implements OnInit, OnDestroy {
     }
 
     this.atualizarHora();
-    setInterval(() => this.atualizarHora(), 1000);
+    this.relogioId = setInterval(() => this.atualizarHora(), 1000);
   }
 
   ngOnDestroy(): void {
+    if (this.relogioId) {
+      clearInterval(this.relogioId);
+    }
+
     this.destroy$.next();
     this.destroy$.complete();
   }
@@ -297,5 +310,30 @@ export class DashboardComponent implements OnInit, OnDestroy {
   private atualizarHora(): void {
     const agora = new Date();
     this.horaAtual = agora.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    this.estabelecimento.sincronizarStatusComHorarioAtual();
+    this.atualizarProximoFechamento();
+  }
+
+  private atualizarProximoFechamento(): void {
+    const horarios = this.configuracao?.horarios ?? [];
+    const hoje = this.diaSemanaAtual();
+    const horarioHoje = horarios.find(h => this.normalizarDiaSemana(h.diaSemana) === hoje);
+
+    this.proximoFechamento = horarioHoje?.aberto ? horarioHoje.horarioFechamento : '';
+  }
+
+  private diaSemanaAtual(): string {
+    const dias = ['Domingo', 'Segunda', 'Terca', 'Quarta', 'Quinta', 'Sexta', 'Sabado'];
+    return dias[new Date().getDay()];
+  }
+
+  private normalizarDiaSemana(dia: string): string {
+    return dia
+      .replace('TerÃ§a', 'Terca')
+      .replace('Terça', 'Terca')
+      .replace('SÃ¡bado', 'Sabado')
+      .replace('Sábado', 'Sabado')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '');
   }
 }

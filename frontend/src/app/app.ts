@@ -22,12 +22,12 @@ import { takeUntil } from 'rxjs/operators';
   ],
   template: `
     <!-- Auth Pages -->
-    <ng-container *ngIf="!sessao">
+    <ng-container *ngIf="!sessao || rotaClienteAtual()">
       <router-outlet></router-outlet>
     </ng-container>
 
     <!-- Admin Layout -->
-    <ng-container *ngIf="sessao && isAdmin">
+    <ng-container *ngIf="sessao && isAdmin && !rotaClienteAtual()">
       <div class="admin-layout">
         <header class="admin-header">
           <h1>Admin Master - Quiosque Control</h1>
@@ -40,7 +40,7 @@ import { takeUntil } from 'rxjs/operators';
     </ng-container>
 
     <!-- Dev Layout -->
-    <ng-container *ngIf="sessao && isDev">
+    <ng-container *ngIf="sessao && isDev && !rotaClienteAtual()">
       <div class="dev-layout">
         <aside class="dev-rail">
           <div class="dev-brand">
@@ -85,11 +85,12 @@ import { takeUntil } from 'rxjs/operators';
     </ng-container>
 
     <!-- Estabelecimento Layout -->
-    <ng-container *ngIf="sessao && isEstabelecimento">
+    <ng-container *ngIf="sessao && isEstabelecimento && !rotaClienteAtual()">
       <div class="app-layout">
         <!-- Sidebar -->
         <app-sidebar
           [collapsed]="sidebarCollapsed"
+          [rotaBase]="rotaBaseEstabelecimento"
           (onToggle)="toggleSidebar()"
           (onLogout)="logout()"
         ></app-sidebar>
@@ -145,6 +146,40 @@ export class App implements OnInit, OnDestroy {
   toasts: any[] = [];
   modals: any[] = [];
 
+  get rotaBaseEstabelecimento(): string {
+    const urlLimpa = this.router.url.split('?')[0].split('#')[0];
+    const segmentos = urlLimpa.split('/').filter(Boolean);
+    const rotasFixas = new Set(['login', 'admin', 'dev', 'cadastro-estabelecimento']);
+    const rotasEstabelecimento = new Set([
+      'dashboard',
+      'pedidos',
+      'produtos',
+      'categorias',
+      'clientes',
+      'perfis',
+      'financeiro',
+      'relatorios',
+      'pagamentos',
+      'notas-fiscais',
+      'configuracoes'
+    ]);
+
+    if (segmentos.length < 3) {
+      return '';
+    }
+
+    if (
+      rotasFixas.has(segmentos[0])
+      || !/^\d+$/.test(segmentos[0])
+      || segmentos[1] !== 'PainelEstabelecimento'
+      || !rotasEstabelecimento.has(segmentos[2])
+    ) {
+      return '';
+    }
+
+    return `/${segmentos[0]}/PainelEstabelecimento`;
+  }
+
   get isAdmin(): boolean {
     return this.auth.isAdmin();
   }
@@ -164,12 +199,18 @@ export class App implements OnInit, OnDestroy {
 
     // Restaurar sessão
     this.auth.restaurarSessao();
+    this.estabelecimentoService.restaurarSessao();
 
     // Inscrever em dados
     this.auth.getSessao$().pipe(takeUntil(this.destroy$)).subscribe(sessao => {
       this.sessao = sessao;
       if (!sessao) {
-        this.router.navigate(['/login']);
+        return;
+      }
+
+      if (sessao.estabelecimentoId && sessao.tipoAcesso === 'Estabelecimento') {
+        void this.estabelecimentoService.carregarEstabelecimento(sessao.estabelecimentoId);
+        void this.estabelecimentoService.carregarConfiguracao(sessao.estabelecimentoId);
       }
     });
 
@@ -204,6 +245,7 @@ export class App implements OnInit, OnDestroy {
   }
 
   logout(): void {
+    this.estabelecimentoService.sair();
     this.auth.logout();
   }
 
@@ -219,5 +261,32 @@ export class App implements OnInit, OnDestroy {
 
   private aplicarTema(): void {
     document.documentElement.setAttribute('data-theme', this.tema);
+  }
+
+  rotaClienteAtual(): boolean {
+    const segmentos = this.router.url.split('?')[0].split('#')[0].split('/').filter(Boolean);
+    if (segmentos.length !== 2) return false;
+
+    const rotasReservadas = new Set([
+      'login',
+      'cadastro-estabelecimento',
+      'admin',
+      'dev',
+      'dashboard',
+      'pedidos',
+      'produtos',
+      'categorias',
+      'clientes',
+      'perfis',
+      'financeiro',
+      'relatorios',
+      'pagamentos',
+      'notas-fiscais',
+      'configuracoes'
+    ]);
+
+    return /^\d+$/.test(segmentos[0])
+      && segmentos[1].toLowerCase() === 'paineldocliente'
+      && !rotasReservadas.has(segmentos[0]);
   }
 }

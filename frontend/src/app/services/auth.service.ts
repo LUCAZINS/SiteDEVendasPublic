@@ -124,7 +124,11 @@ export class AuthService {
       this.router.navigate(['/admin']);
     } else if (sessao.tipoAcesso === 'Estabelecimento') {
       if (sessao.podeAcessarPainel) {
-        this.router.navigate(['/dashboard']);
+        if (sessao.estabelecimentoId) {
+          this.router.navigate([`/${sessao.estabelecimentoId}/PainelEstabelecimento/dashboard`]);
+        } else {
+          this.router.navigate(['/login']);
+        }
       } else {
         this.router.navigate(['/login']);
         this.ui.mostrarToast(this.getStatusMessage(sessao.statusEstabelecimento || undefined), 'aviso');

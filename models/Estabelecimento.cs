@@ -26,19 +26,21 @@ namespace BackEndSite1.models
         public string? HorarioInicio { get; set; }
         public string? HorarioFim { get; set; }
         public string? HorarioFuncionamento { get; set; }
+        public string? ConfiguracaoJson { get; set; }
         public EnumTipoAcesso TipoAcessoPermitido { get; set; } = EnumTipoAcesso.Estabelecimento;
         public bool TemDelivery { get; set; } = true;
         public bool TemDashboard { get; set; } = true;
         public bool TemCliente { get; set; } = true;
         public bool TemPagamentoAutomatico { get; set; }
         public EnumStatusEstabelecimento Status { get; set; } = EnumStatusEstabelecimento.Pendente;
+        public EnumStatusLoja StatusLoja { get; set; } = EnumStatusLoja.Fechado;
         public bool ConfiguracaoInicialConcluida { get; set; }
 
         [NotMapped]
-        public bool OnlineAgora => EstaAbertoAgora();
+        public bool OnlineAgora => StatusLoja == EnumStatusLoja.Aberto || EstaAbertoAgora();
 
         [NotMapped]
-        public string StatusOnline => OnlineAgora ? "Online" : "Offline";
+        public string StatusOnline => StatusLoja == EnumStatusLoja.Aberto ? "Online" : "Offline";
 
         private bool EstaAbertoAgora()
         {
