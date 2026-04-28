@@ -16,6 +16,7 @@ import {
   NotasFiscaisComponent
 } from './pages/outras-paginas.component';
 import { AdminGuard, DevGuard, EstabelecimentoGuard } from './guards/auth.guards';
+import { ProdutosResolver } from './services/produtos.resolver';
 
 export const routes: Route[] = [
   { path: '', redirectTo: '/login', pathMatch: 'full' },
@@ -35,7 +36,7 @@ export const routes: Route[] = [
   // Estabelecimento routes
   { path: 'dashboard', component: DashboardComponent, canActivate: [EstabelecimentoGuard] },
   { path: 'pedidos', component: PedidosComponent, canActivate: [EstabelecimentoGuard] },
-  { path: 'produtos', component: ProdutosComponent, canActivate: [EstabelecimentoGuard] },
+  { path: 'produtos', component: ProdutosComponent, canActivate: [EstabelecimentoGuard], resolve: { produtosData: ProdutosResolver } },
   { path: 'categorias', component: CategoriasComponent, canActivate: [EstabelecimentoGuard] },
   { path: 'clientes', component: ClientesComponent, canActivate: [EstabelecimentoGuard] },
   { path: 'perfis', component: PerfilComponent, canActivate: [EstabelecimentoGuard] },

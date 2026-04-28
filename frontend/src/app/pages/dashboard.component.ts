@@ -2,6 +2,7 @@ import { Component, OnInit, OnDestroy, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { UiService } from '../services/ui.service';
 import { EstabelecimentoService } from '../services/estabelecimento.service';
+import { AuthService } from '../services/auth.service';
 import { DashboardService } from '../services/produtos.service';
 import { PedidosService } from '../services/pedidos.service';
 import { DashboardMetricas, VendasPorPeriodo, ProdutoMaisVendido, Pedido } from '../models';
@@ -192,6 +193,7 @@ import { takeUntil } from 'rxjs/operators';
 })
 export class DashboardComponent implements OnInit, OnDestroy {
   private readonly ui = inject(UiService);
+  private readonly auth = inject(AuthService);
   private readonly estabelecimento = inject(EstabelecimentoService);
   private readonly dashboard = inject(DashboardService);
   private readonly pedidos = inject(PedidosService);
@@ -225,6 +227,24 @@ export class DashboardComponent implements OnInit, OnDestroy {
     this.pedidos.getPedidos$().pipe(takeUntil(this.destroy$)).subscribe(pedidos => {
       this.pedidosRecentes = pedidos.slice(0, 5);
     });
+
+    const sessao = this.auth.getSessao();
+    const estabelecimentoId = sessao?.estabelecimentoId ?? 0;
+
+    if (estabelecimentoId > 0) {
+      this.dashboard.carregarMetricas(estabelecimentoId).catch(error => {
+        console.error('Erro ao carregar métricas de dashboard:', error);
+      });
+      this.dashboard.carregarVendasPorPeriodo(estabelecimentoId).catch(error => {
+        console.error('Erro ao carregar vendas por período:', error);
+      });
+      this.dashboard.carregarProdutosMaisVendidos(estabelecimentoId).catch(error => {
+        console.error('Erro ao carregar produtos mais vendidos:', error);
+      });
+      this.pedidos.carregarPedidos(estabelecimentoId).catch(error => {
+        console.error('Erro ao carregar pedidos recentes:', error);
+      });
+    }
 
     this.atualizarHora();
     setInterval(() => this.atualizarHora(), 1000);

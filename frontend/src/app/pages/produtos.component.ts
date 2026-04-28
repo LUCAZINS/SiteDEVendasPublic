@@ -33,18 +33,152 @@ import { takeUntil } from 'rxjs/operators';
 
       <div class="grid produtos-grid">
         <div *ngFor="let produto of produtosFiltrados" class="produto-card card">
+          <div class="produto-image" *ngIf="produto.imagem; else semImagem">
+            <img [src]="produto.imagem" [alt]="produto.nome" />
+          </div>
+          <ng-template #semImagem>
+            <div class="produto-image placeholder">
+              <span>Sem imagem</span>
+            </div>
+          </ng-template>
+
           <div class="produto-header">
             <h3>{{ produto.nome }}</h3>
             <span class="status" [class.ativo]="produto.ativo">
               {{ produto.ativo ? '✓' : '✕' }}
             </span>
           </div>
-          <p class="descricao">{{ produto.descricao }}</p>
+          <p class="descricao">{{ produto.descricao || 'Sem descrição cadastrada' }}</p>
           <p class="categoria">{{ produto.categoriaNome }}</p>
           <p class="preco">R$ {{ produto.preco | number: '1.2-2' }}</p>
           <div class="acoes">
             <button class="btn secondary" (click)="editar(produto)">Editar</button>
             <button class="btn danger" (click)="deletar(produto)">Deletar</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Modal para adicionar/editar produto -->
+      <div *ngIf="mostrarModalProduto" class="modal-overlay" tabindex="0" (click)="fecharModalProduto()" (keydown.escape)="fecharModalProduto()">
+        <div class="modal-card card" (click)="$event.stopPropagation()">
+          <div class="modal-topbar">
+            <div>
+              <p class="eyebrow">{{ modoEdicao ? 'Editar produto' : 'Novo produto' }}</p>
+              <h2>{{ modoEdicao ? 'Atualizar produto' : 'Adicionar produto' }}</h2>
+              <p>Configure os detalhes do produto para o catálogo.</p>
+            </div>
+            <button class="close-btn" type="button" (click)="fecharModalProduto()">✕</button>
+          </div>
+
+          <div class="modal-body">
+            <label class="field">
+              <span>Nome do produto</span>
+              <input type="text" [(ngModel)]="nomeProduto" placeholder="Ex.: X-Burger" />
+            </label>
+
+            <label class="field">
+              <span>Descrição</span>
+              <textarea [(ngModel)]="descricaoProduto" placeholder="Descrição do produto"></textarea>
+            </label>
+
+            <label class="field">
+              <span>Categoria</span>
+              <select [(ngModel)]="categoriaProduto">
+                <option value="">Selecione uma categoria</option>
+                <option *ngFor="let cat of categorias" [value]="cat.nome">{{ cat.nome }}</option>
+              </select>
+            </label>
+
+            <div class="field-group">
+              <label class="field">
+                <span>Preço de custo</span>
+                <input type="number" step="0.01" [(ngModel)]="precoCustoProduto" placeholder="0.00" />
+              </label>
+              <label class="field">
+                <span>Preço de venda</span>
+                <input type="number" step="0.01" [(ngModel)]="precoVendaProduto" placeholder="0.00" />
+              </label>
+            </div>
+
+            <div class="field-group">
+              <label class="field">
+                <span>Quantidade em estoque</span>
+                <input type="number" [(ngModel)]="quantidadeProduto" placeholder="0" />
+              </label>
+              <label class="field">
+                <span>Estoque mínimo</span>
+                <input type="number" [(ngModel)]="estoqueMinimoProduto" placeholder="0" />
+              </label>
+            </div>
+
+            <label class="field">
+              <span>Unidade de medida</span>
+              <select [(ngModel)]="unidadeMedidaProduto">
+                <option value="0">Unidade</option>
+                <option value="1">Quilograma</option>
+                <option value="2">Litro</option>
+                <option value="3">Metro</option>
+              </select>
+            </label>
+
+            <label class="field upload-field">
+              <span>Imagem do produto</span>
+              <input type="file" accept="image/*" (change)="onImagemProdutoSelecionada($event)" />
+            </label>
+
+            <div class="preview-box" *ngIf="previewImagemProduto || produtoEditando?.imagem">
+              <img [src]="previewImagemProduto || produtoEditando?.imagem || ''" alt="Pré-visualização do produto" />
+            </div>
+
+            <div class="form-error" *ngIf="erroProduto">{{ erroProduto }}</div>
+          </div>
+
+          <div class="modal-footer">
+            <button type="button" class="btn secondary" (click)="fecharModalProduto()">Cancelar</button>
+            <button type="button" class="btn primary" [disabled]="salvandoProduto" (click)="salvarProduto()">
+              {{ salvandoProduto ? 'Salvando...' : (modoEdicao ? 'Salvar alterações' : 'Salvar produto') }}
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Modal de confirmação para produto duplicado -->
+      <div *ngIf="mostrarModalConfirmacaoProduto" class="modal-overlay" tabindex="0" (click)="cancelarSalvamentoProduto()" (keydown.escape)="cancelarSalvamentoProduto()">
+        <div class="modal-card card" (click)="$event.stopPropagation()">
+          <div class="modal-topbar">
+            <div>
+              <p class="eyebrow">Produto já existe</p>
+              <h2>Produto com mesmo nome encontrado</h2>
+              <p>Já existe um produto com o mesmo nome nesta categoria. Deseja salvar mesmo assim?</p>
+            </div>
+            <button class="close-btn" type="button" (click)="cancelarSalvamentoProduto()">✕</button>
+          </div>
+
+          <div class="modal-body">
+            <div class="produto-existente">
+              <div class="produto-image" *ngIf="produtoDuplicado?.imagem; else semImagemDuplicado">
+                <img [src]="produtoDuplicado?.imagem" [alt]="produtoDuplicado?.nome" />
+              </div>
+              <ng-template #semImagemDuplicado>
+                <div class="produto-image placeholder">
+                  <span>Sem imagem</span>
+                </div>
+              </ng-template>
+
+              <div class="produto-info">
+                <h3>{{ produtoDuplicado?.nome }}</h3>
+                <p class="categoria">{{ produtoDuplicado?.categoriaNome }}</p>
+                <p class="preco">R$ {{ produtoDuplicado?.preco | number: '1.2-2' }}</p>
+                <p class="status" [class.ativo]="produtoDuplicado?.ativo">
+                  {{ produtoDuplicado?.ativo ? 'Ativo' : 'Inativo' }}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div class="modal-footer">
+            <button type="button" class="btn secondary" (click)="cancelarSalvamentoProduto()">Cancelar</button>
+            <button type="button" class="btn primary" (click)="confirmarSalvamentoProduto()">Salvar mesmo assim</button>
           </div>
         </div>
       </div>
@@ -54,6 +188,7 @@ import { takeUntil } from 'rxjs/operators';
 })
 export class ProdutosComponent implements OnInit, OnDestroy {
   private readonly ui = inject(UiService);
+  private readonly auth = inject(AuthService);
   private readonly produtosService = inject(ProdutosService);
   private readonly categoriasService = inject(CategoriasService);
   private destroy$ = new Subject<void>();
@@ -62,10 +197,38 @@ export class ProdutosComponent implements OnInit, OnDestroy {
   produtos: Produto[] = [];
   produtosFiltrados: Produto[] = [];
   categorias: Categoria[] = [];
+  carregandoProdutos = false;
   carregandoCategorias = false;
   busca = '';
   categoriaFiltro = '';
   apenasAtivos = false;
+  private estabelecimentoId = 0;
+
+  // Modal produto
+  mostrarModalProduto = false;
+  modoEdicao = false;
+  produtoEditando: Produto | null = null;
+  nomeProduto = '';
+  descricaoProduto = '';
+  categoriaProduto = '';
+  precoCustoProduto = 0;
+  precoVendaProduto = 0;
+  quantidadeProduto = 0;
+  estoqueMinimoProduto = 0;
+  unidadeMedidaProduto = 0;
+  imagemProduto: File | null = null;
+  previewImagemProduto = '';
+  salvandoProduto = false;
+  erroProduto = '';
+
+  // Modal de confirmação produto duplicado
+  mostrarModalConfirmacaoProduto = false;
+  produtoDuplicado: Produto | null = null;
+  forcarSalvarProduto = false;
+
+  // Modal de confirmação categoria duplicada
+  mostrarModalConfirmacaoCategoria = false;
+  categoriaDuplicada: Categoria | null = null;
 
   ngOnInit(): void {
     this.produtosService.getProdutos$().pipe(takeUntil(this.destroy$)).subscribe(p => {
@@ -77,8 +240,41 @@ export class ProdutosComponent implements OnInit, OnDestroy {
       this.categorias = c;
     });
 
-    this.produtosService.carregarProdutos(1);
-    this.categoriasService.carregarCategorias(1);
+    // Tentar carregar imediatamente usando a sessão atual (se já restaurada)
+    const sessaoAtual = this.auth.getSessao();
+    const idAtual = sessaoAtual?.estabelecimentoId ?? 0;
+    if (idAtual > 0) {
+      this.estabelecimentoId = idAtual;
+      this.carregarDadosDoEstabelecimento(this.estabelecimentoId);
+    }
+
+    // E também reagir a futuras restaurações de sessão
+    this.auth.getSessao$().pipe(takeUntil(this.destroy$)).subscribe(sessao => {
+      const id = sessao?.estabelecimentoId ?? 0;
+      if (id > 0 && id !== this.estabelecimentoId) {
+        this.estabelecimentoId = id;
+        this.carregarDadosDoEstabelecimento(this.estabelecimentoId);
+      } else if (id > 0 && this.produtos.length === 0) {
+        this.carregarDadosDoEstabelecimento(id);
+      }
+    });
+  }
+
+  private carregarDadosDoEstabelecimento(estabelecimentoId: number): void {
+    this.carregandoProdutos = true;
+    this.carregandoCategorias = true;
+
+    this.produtosService.carregarProdutos(estabelecimentoId)
+      .catch(() => null)
+      .finally(() => {
+        this.carregandoProdutos = false;
+      });
+
+    this.categoriasService.carregarCategorias(estabelecimentoId)
+      .catch(() => null)
+      .finally(() => {
+        this.carregandoCategorias = false;
+      });
   }
 
   ngOnDestroy(): void {
@@ -94,7 +290,10 @@ export class ProdutosComponent implements OnInit, OnDestroy {
     }
 
     if (this.categoriaFiltro) {
-      filtered = filtered.filter(p => p.categoriaId == Number(this.categoriaFiltro));
+      const categoriaSelecionada = this.categorias.find(c => c.id == Number(this.categoriaFiltro));
+      if (categoriaSelecionada) {
+        filtered = filtered.filter(p => p.categoriaNome === categoriaSelecionada.nome);
+      }
     }
 
     if (this.apenasAtivos) {
@@ -105,18 +304,192 @@ export class ProdutosComponent implements OnInit, OnDestroy {
   }
 
   abrirModalAdicionar(): void {
-    this.ui.mostrarToast('TODO: Implementar modal de novo produto', 'info');
+    this.mostrarModalProduto = true;
+    this.modoEdicao = false;
+    this.produtoEditando = null;
+    this.limparFormularioProduto();
+    setTimeout(() => {
+      const overlay = document.querySelector('.modal-overlay') as HTMLElement | null;
+      overlay?.focus();
+    }, 0);
   }
 
   editar(produto: Produto): void {
-    this.ui.mostrarToast('TODO: Implementar edição de produto', 'info');
+    this.modoEdicao = true;
+    this.produtoEditando = produto;
+    this.mostrarModalProduto = true;
+    this.nomeProduto = produto.nome;
+    this.descricaoProduto = produto.descricao;
+    this.categoriaProduto = produto.categoriaNome;
+    this.precoCustoProduto = 0; // Não temos no modelo, talvez adicionar
+    this.precoVendaProduto = produto.preco;
+    this.quantidadeProduto = 0; // Não temos no modelo
+    this.estoqueMinimoProduto = 0; // Não temos no modelo
+    this.unidadeMedidaProduto = 0; // Não temos no modelo
+    this.imagemProduto = null;
+    this.previewImagemProduto = produto.imagem || '';
+    this.erroProduto = '';
+    setTimeout(() => {
+      const overlay = document.querySelector('.modal-overlay') as HTMLElement | null;
+      overlay?.focus();
+    }, 0);
+  }
+
+  fecharModalProduto(): void {
+    this.mostrarModalProduto = false;
+    this.limparFormularioProduto();
+  }
+
+  private limparFormularioProduto(): void {
+    this.nomeProduto = '';
+    this.descricaoProduto = '';
+    this.categoriaProduto = '';
+    this.precoCustoProduto = 0;
+    this.precoVendaProduto = 0;
+    this.quantidadeProduto = 0;
+    this.estoqueMinimoProduto = 0;
+    this.unidadeMedidaProduto = 0;
+    this.imagemProduto = null;
+    if (this.previewImagemProduto) {
+      try { URL.revokeObjectURL(this.previewImagemProduto); } catch {}
+    }
+    this.previewImagemProduto = '';
+    this.erroProduto = '';
+    this.modoEdicao = false;
+    this.produtoEditando = null;
+  }
+
+  onImagemProdutoSelecionada(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const arquivo = input.files?.[0] ?? null;
+
+    if (this.previewImagemProduto) {
+      URL.revokeObjectURL(this.previewImagemProduto);
+      this.previewImagemProduto = '';
+    }
+
+    this.imagemProduto = arquivo;
+    if (arquivo) {
+      this.previewImagemProduto = URL.createObjectURL(arquivo);
+    }
+  }
+
+  async salvarProduto(): Promise<void> {
+    this.erroProduto = '';
+    const eraEdicao = this.modoEdicao;
+
+    if (!this.nomeProduto.trim()) {
+      this.erroProduto = 'Informe o nome do produto.';
+      return;
+    }
+
+    if (!this.categoriaProduto) {
+      this.erroProduto = 'Selecione uma categoria.';
+      return;
+    }
+
+    if (this.precoCustoProduto <= 0 || this.precoVendaProduto <= 0) {
+      this.erroProduto = 'Preços devem ser maiores que zero.';
+      return;
+    }
+
+    if (this.quantidadeProduto < 0) {
+      this.erroProduto = 'Quantidade não pode ser negativa.';
+      return;
+    }
+
+    if (this.estabelecimentoId <= 0) {
+      this.erroProduto = 'Não foi possível identificar o estabelecimento logado.';
+      return;
+    }
+
+    // Verificar se já existe um produto com o mesmo nome (apenas para criação)
+    if (!eraEdicao && !this.forcarSalvarProduto) {
+      const produtoExistente = this.produtos.find(p =>
+        p.nome.toLowerCase() === this.nomeProduto.trim().toLowerCase() &&
+        p.categoriaNome === this.categoriaProduto
+      );
+
+      if (produtoExistente) {
+        this.mostrarModalConfirmacaoProduto = true;
+        this.produtoDuplicado = produtoExistente;
+        return;
+      }
+    }
+
+    await this.executarSalvamentoProduto(eraEdicao);
+  }
+
+  private async executarSalvamentoProduto(eraEdicao: boolean): Promise<void> {
+    this.salvandoProduto = true;
+    try {
+      if (eraEdicao && this.produtoEditando) {
+        await this.produtosService.atualizarProduto({
+          id: this.produtoEditando.id,
+          estabelecimentoId: this.estabelecimentoId,
+          categoriaNome: this.categoriaProduto,
+          nome: this.nomeProduto.trim(),
+          descricao: this.descricaoProduto,
+          precoDeCusto: this.precoCustoProduto,
+          precoDeVenda: this.precoVendaProduto,
+          quantidade: this.quantidadeProduto,
+          estoqueMinimo: this.estoqueMinimoProduto,
+          unidadeMedida: this.unidadeMedidaProduto,
+          imagem: this.imagemProduto
+        });
+      } else {
+        await this.produtosService.adicionarProduto({
+          estabelecimentoId: this.estabelecimentoId,
+          categoriaNome: this.categoriaProduto,
+          nome: this.nomeProduto.trim(),
+          descricao: this.descricaoProduto,
+          precoDeCusto: this.precoCustoProduto,
+          precoDeVenda: this.precoVendaProduto,
+          quantidade: this.quantidadeProduto,
+          estoqueMinimo: this.estoqueMinimoProduto,
+          unidadeMedida: this.unidadeMedidaProduto,
+          imagem: this.imagemProduto
+        });
+      }
+
+      setTimeout(() => {
+        this.ui.mostrarToast(eraEdicao ? 'Produto atualizado com sucesso!' : 'Produto criado com sucesso!', 'sucesso');
+      }, 0);
+      this.fecharModalProduto();
+
+      if (!eraEdicao) {
+        window.location.reload();
+      }
+    } catch (error: any) {
+      this.erroProduto = error?.error || error?.error?.mensagem || 'Erro ao salvar produto';
+    } finally {
+      this.salvandoProduto = false;
+    }
+  }
+
+  async confirmarSalvamentoProduto(): Promise<void> {
+    this.forcarSalvarProduto = true;
+    this.mostrarModalConfirmacaoProduto = false;
+    await this.salvarProduto();
+    this.forcarSalvarProduto = false;
+    this.produtoDuplicado = null;
+  }
+
+  cancelarSalvamentoProduto(): void {
+    this.mostrarModalConfirmacaoProduto = false;
+    this.produtoDuplicado = null;
+    this.forcarSalvarProduto = false;
   }
 
   async deletar(produto: Produto): Promise<void> {
     const confirmado = await this.ui.confirmar('Deletar Produto', `Tem certeza que deseja deletar "${produto.nome}"?`);
     if (confirmado) {
-      await this.produtosService.deletarProduto(produto.id);
-      this.ui.mostrarToast('Produto deletado', 'sucesso');
+      try {
+        await this.produtosService.deletarProduto(produto.id, this.estabelecimentoId);
+        this.ui.mostrarToast('Produto deletado com sucesso!', 'sucesso');
+      } catch (error: any) {
+        this.ui.mostrarToast('Erro ao deletar produto', 'erro');
+      }
     }
   }
 }
@@ -251,6 +624,10 @@ export class CategoriasComponent implements OnInit, OnDestroy {
   salvandoCategoria = false;
   erroCategoria = '';
   modoEdicao = false;
+
+  // Modal de confirmação categoria duplicada
+  mostrarModalConfirmacaoCategoria = false;
+  categoriaDuplicada: Categoria | null = null;
   categoriaEditando: Categoria | null = null;
   private estabelecimentoId = 0;
 
@@ -355,6 +732,23 @@ export class CategoriasComponent implements OnInit, OnDestroy {
       return;
     }
 
+    // Verificar se já existe uma categoria com o mesmo nome (apenas para criação)
+    if (!eraEdicao) {
+      const categoriaExistente = this.categorias.find(c =>
+        c.nome.toLowerCase() === this.nomeCategoria.trim().toLowerCase()
+      );
+
+      if (categoriaExistente) {
+        this.mostrarModalConfirmacaoCategoria = true;
+        this.categoriaDuplicada = categoriaExistente;
+        return;
+      }
+    }
+
+    await this.executarSalvamentoCategoria(eraEdicao);
+  }
+
+  private async executarSalvamentoCategoria(eraEdicao: boolean): Promise<void> {
     this.salvandoCategoria = true;
     try {
       if (eraEdicao && this.categoriaEditando) {
@@ -387,6 +781,16 @@ export class CategoriasComponent implements OnInit, OnDestroy {
     } finally {
       this.salvandoCategoria = false;
     }
+  }
+
+  confirmarSalvamentoCategoria(): void {
+    this.mostrarModalConfirmacaoCategoria = false;
+    this.executarSalvamentoCategoria(false);
+  }
+
+  cancelarSalvamentoCategoria(): void {
+    this.mostrarModalConfirmacaoCategoria = false;
+    this.categoriaDuplicada = null;
   }
 
   editar(categoria: Categoria): void {

@@ -7,6 +7,8 @@ import { Produto, Categoria, Cliente, DashboardMetricas, VendasPorPeriodo, Produ
   providedIn: 'root'
 })
 export class ProdutosService {
+  private readonly http = inject(HttpClient);
+  private readonly apiBase = 'http://localhost:5294/api';
   private produtos$ = new BehaviorSubject<Produto[]>([]);
 
   constructor() {
@@ -18,27 +20,108 @@ export class ProdutosService {
   }
 
   async carregarProdutos(estabelecimentoId: number): Promise<void> {
-    // TODO: GET /api/Produto/estabelecimento/{id}
-    this.produtos$.next([]);
-  }
+    const response = await firstValueFrom(
+      this.http.get<any[]>(`${this.apiBase}/Produto?estabelecimentoId=${estabelecimentoId}`)
+    );
 
-  async adicionarProduto(produto: Produto): Promise<void> {
-    // TODO: POST /api/Produto
-    const produtos = this.produtos$.value;
-    produto.id = Math.max(...produtos.map(p => p.id), 0) + 1;
-    this.produtos$.next([...produtos, produto]);
-  }
-
-  async atualizarProduto(produto: Produto): Promise<void> {
-    // TODO: PUT /api/Produto/{id}
-    const produtos = this.produtos$.value.map(p => p.id === produto.id ? produto : p);
+    const produtos = (response || []).map(p => this.mapApiProduto(p));
     this.produtos$.next(produtos);
   }
 
-  async deletarProduto(id: number): Promise<void> {
-    // TODO: DELETE /api/Produto/{id}
+  async adicionarProduto(payload: {
+    estabelecimentoId: number;
+    categoriaNome: string;
+    nome: string;
+    descricao: string;
+    precoDeCusto: number;
+    precoDeVenda: number;
+    quantidade: number;
+    estoqueMinimo: number;
+    unidadeMedida?: number;
+    imagem?: File | null;
+  }): Promise<void> {
+    const formData = new FormData();
+    formData.append('EstabelecimentoId', String(payload.estabelecimentoId));
+    formData.append('Categoria', payload.categoriaNome);
+    formData.append('Nome', payload.nome);
+    formData.append('Descricao', payload.descricao || '');
+    formData.append('PrecoDeCusto', String(payload.precoDeCusto));
+    formData.append('PrecoDeVenda', String(payload.precoDeVenda));
+    formData.append('Quantidade', String(payload.quantidade));
+    formData.append('EstoqueMinimo', String(payload.estoqueMinimo));
+    formData.append('UnidadeMedida', String(payload.unidadeMedida ?? 0));
+
+    if (payload.imagem) {
+      formData.append('Imagem', payload.imagem);
+    }
+
+    await firstValueFrom(this.http.post(`${this.apiBase}/Produto`, formData));
+    await this.carregarProdutos(payload.estabelecimentoId);
+  }
+
+  async atualizarProduto(payload: {
+    id: number;
+    estabelecimentoId: number;
+    categoriaNome: string;
+    nome: string;
+    descricao: string;
+    precoDeCusto: number;
+    precoDeVenda: number;
+    quantidade: number;
+    estoqueMinimo: number;
+    unidadeMedida?: number;
+    imagem?: File | null;
+  }): Promise<void> {
+    const formData = new FormData();
+    formData.append('EstabelecimentoId', String(payload.estabelecimentoId));
+    formData.append('Categoria', payload.categoriaNome);
+    formData.append('Nome', payload.nome);
+    formData.append('Descricao', payload.descricao || '');
+    formData.append('PrecoDeCusto', String(payload.precoDeCusto));
+    formData.append('PrecoDeVenda', String(payload.precoDeVenda));
+    formData.append('Quantidade', String(payload.quantidade));
+    formData.append('EstoqueMinimo', String(payload.estoqueMinimo));
+    formData.append('UnidadeMedida', String(payload.unidadeMedida ?? 0));
+
+    if (payload.imagem) {
+      formData.append('Imagem', payload.imagem);
+    }
+
+    await firstValueFrom(this.http.put(`${this.apiBase}/Produto/${payload.id}`, formData));
+    await this.carregarProdutos(payload.estabelecimentoId);
+  }
+
+  async deletarProduto(id: number, estabelecimentoId: number): Promise<void> {
+    await firstValueFrom(
+      this.http.delete(`${this.apiBase}/Produto/${id}?estabelecimentoId=${estabelecimentoId}`)
+    );
+
     const produtos = this.produtos$.value.filter(p => p.id !== id);
     this.produtos$.next(produtos);
+  }
+
+  private mapApiProduto(produto: any): Produto {
+    const precoVenda = Number(produto?.precoDeVenda ?? produto?.preco ?? 0);
+    const status = Number(produto?.status ?? 0);
+
+    return {
+      id: Number(produto?.id ?? 0),
+      estabelecimentoId: Number(produto?.estabelecimentoId ?? 0),
+      categoriaId: 0,
+      categoriaNome: String(produto?.categoria ?? produto?.categoriaNome ?? ''),
+      nome: String(produto?.nome ?? ''),
+      descricao: String(produto?.descricao ?? ''),
+      preco: precoVenda,
+      ativo: status === 0,
+      imagem: produto?.imagemUrl ?? produto?.imagem,
+      tamanhos: (produto?.tamanhos ?? []).map((t: any) => ({
+        id: Number(t?.id ?? 0),
+        nome: String(t?.nome ?? ''),
+        precoAdional: Number(t?.precoDeVenda ?? 0)
+      })),
+      criadoEm: new Date(),
+      atualizadoEm: new Date()
+    };
   }
 
 }
@@ -154,12 +237,14 @@ export class ClientesService {
   providedIn: 'root'
 })
 export class DashboardService {
+  private readonly http = inject(HttpClient);
+  private readonly apiBase = 'http://localhost:5294/api';
   private metricas$ = new BehaviorSubject<DashboardMetricas | null>(null);
   private vendasPorPeriodo$ = new BehaviorSubject<VendasPorPeriodo[]>([]);
   private produtosMaisVendidos$ = new BehaviorSubject<ProdutoMaisVendido[]>([]);
 
   constructor() {
-    this.inicializarMockData();
+    // Não inicializar dados mock automaticamente; usar dados reais sempre que possível.
   }
 
   getMetricas$(): Observable<DashboardMetricas | null> {
@@ -175,8 +260,101 @@ export class DashboardService {
   }
 
   async carregarMetricas(estabelecimentoId: number): Promise<void> {
-    // TODO: GET /api/Dashboard/metricas/{id}
-    this.inicializarMockData();
+    const historico = await firstValueFrom(
+      this.http.get<any[]>(`${this.apiBase}/Compra/historico?estabelecimentoId=${estabelecimentoId}`)
+    );
+
+    const hoje = new Date();
+    const hojeData = hoje.toISOString().slice(0, 10);
+
+    const historicoHoje = (historico || []).filter(item => {
+      const dataItem = new Date(item.dataVenda).toISOString().slice(0, 10);
+      return dataItem === hojeData;
+    });
+
+    const historicoMes = (historico || []).filter(item => {
+      const dataItem = new Date(item.dataVenda);
+      return dataItem.getMonth() === hoje.getMonth() && dataItem.getFullYear() === hoje.getFullYear();
+    });
+
+    const clientesHoje = new Set<number>(historicoHoje.map(item => item.clienteId));
+    const clientesAntes = new Set<number>(
+      (historico || [])
+        .filter(item => new Date(item.dataVenda).toISOString().slice(0, 10) < hojeData)
+        .map(item => item.clienteId)
+    );
+
+    const vendasDia = historicoHoje.reduce((sum, item) => sum + Number(item.valorUnitario) * Number(item.quantidade), 0);
+    const produtosVendidos = historicoHoje.reduce((sum, item) => sum + Number(item.quantidade), 0);
+    const faturamentoMensal = historicoMes.reduce((sum, item) => sum + Number(item.valorUnitario) * Number(item.quantidade), 0);
+    const lucroEstimado = historicoMes.reduce(
+      (sum, item) => sum + (Number(item.valorUnitario) - Number(item.valorCusto)) * Number(item.quantidade),
+      0
+    );
+    const pedidosPendentes = (historico || []).filter(item => item.statusPedido === 'Pendente').length;
+    const pedidosAguardandoAprovacao = (historico || []).filter(item => item.statusPedido === 'Aguardando').length;
+    const ticketMedio = historicoHoje.length > 0 ? vendasDia / historicoHoje.length : 0;
+
+    const metricas: DashboardMetricas = {
+      vendasDia,
+      pedidosHoje: historicoHoje.length,
+      pedidosPendentes,
+      pedidosAguardandoAprovacao,
+      ticketMedio,
+      produtosVendidos,
+      clientesNovos: [...clientesHoje].filter(id => !clientesAntes.has(id)).length,
+      faturamentoMensal,
+      lucroEstimado
+    };
+
+    this.metricas$.next(metricas);
+  }
+
+  async carregarVendasPorPeriodo(estabelecimentoId: number): Promise<void> {
+    const historico = await firstValueFrom(
+      this.http.get<any[]>(`${this.apiBase}/Compra/historico?estabelecimentoId=${estabelecimentoId}`)
+    );
+
+    const hoje = new Date();
+    const periodos: VendasPorPeriodo[] = [];
+
+    for (let diasAtras = 6; diasAtras >= 0; diasAtras--) {
+      const data = new Date(hoje);
+      data.setDate(hoje.getDate() - diasAtras);
+      const dataKey = data.toISOString().slice(0, 10);
+      const vendasNoDia = (historico || []).filter(item => new Date(item.dataVenda).toISOString().slice(0, 10) === dataKey);
+      const valor = vendasNoDia.reduce((sum, item) => sum + Number(item.valorUnitario) * Number(item.quantidade), 0);
+      const quantidade = vendasNoDia.reduce((sum, item) => sum + Number(item.quantidade), 0);
+      periodos.push({ data: dataKey, valor, quantidade });
+    }
+
+    this.vendasPorPeriodo$.next(periodos);
+  }
+
+  async carregarProdutosMaisVendidos(estabelecimentoId: number): Promise<void> {
+    const historico = await firstValueFrom<any[]>(
+      this.http.get<any[]>(`${this.apiBase}/Compra/historico?estabelecimentoId=${estabelecimentoId}`)
+    );
+
+    const agruparPorProduto = (historico || []).reduce<Map<number, ProdutoMaisVendido>>((map, item) => {
+      const produtoId = Number(item.produtoId);
+      const entrada = map.get(produtoId) || {
+        produtoId,
+        nome: item.nomeProduto || item.descricaoProduto || 'Produto desconhecido',
+        quantidade: 0,
+        valor: 0
+      };
+      entrada.quantidade += Number(item.quantidade);
+      entrada.valor += Number(item.valorUnitario) * Number(item.quantidade);
+      map.set(produtoId, entrada);
+      return map;
+    }, new Map<number, ProdutoMaisVendido>());
+
+    const produtos = Array.from(agruparPorProduto.values())
+      .sort((a, b) => b.quantidade - a.quantidade)
+      .slice(0, 5);
+
+    this.produtosMaisVendidos$.next(produtos);
   }
 
   private inicializarMockData(): void {
