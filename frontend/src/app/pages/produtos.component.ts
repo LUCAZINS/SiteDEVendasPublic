@@ -45,7 +45,7 @@ import { takeUntil } from 'rxjs/operators';
           <div class="produto-header">
             <h3>{{ produto.nome }}</h3>
             <span class="status" [class.ativo]="produto.ativo">
-              {{ produto.ativo ? '✓' : '✕' }}
+              {{ produto.status }}
             </span>
           </div>
           <p class="descricao">{{ produto.descricao || 'Sem descrição cadastrada' }}</p>
@@ -79,6 +79,9 @@ import { takeUntil } from 'rxjs/operators';
             <label class="field">
               <span>Descrição</span>
               <textarea [(ngModel)]="descricaoProduto" placeholder="Descrição do produto"></textarea>
+              <div class="form-error" *ngIf="mostrarModalProduto && !descricaoProduto.trim()">
+                Campo descrição vazio.
+              </div>
             </label>
 
             <label class="field">
@@ -87,6 +90,9 @@ import { takeUntil } from 'rxjs/operators';
                 <option value="">Selecione uma categoria</option>
                 <option *ngFor="let cat of categorias" [value]="cat.nome">{{ cat.nome }}</option>
               </select>
+              <div class="form-error" *ngIf="mostrarModalProduto && !categoriaProduto">
+                Campo categoria vazio.
+              </div>
             </label>
 
             <div class="field-group">
@@ -114,10 +120,18 @@ import { takeUntil } from 'rxjs/operators';
             <label class="field">
               <span>Unidade de medida</span>
               <select [(ngModel)]="unidadeMedidaProduto">
-                <option value="0">Unidade</option>
-                <option value="1">Quilograma</option>
-                <option value="2">Litro</option>
-                <option value="3">Metro</option>
+                <option [ngValue]="0">Unidade</option>
+                <option [ngValue]="1">Quilograma</option>
+                <option [ngValue]="2">Litro</option>
+                <option [ngValue]="3">Metro</option>
+              </select>
+            </label>
+
+            <label class="field">
+              <span>Status do produto</span>
+              <select [(ngModel)]="statusProduto">
+                <option value="Ativo">Ativo</option>
+                <option value="Desativado">Desativado</option>
               </select>
             </label>
 
@@ -170,7 +184,7 @@ import { takeUntil } from 'rxjs/operators';
                 <p class="categoria">{{ produtoDuplicado?.categoriaNome }}</p>
                 <p class="preco">R$ {{ produtoDuplicado?.preco | number: '1.2-2' }}</p>
                 <p class="status" [class.ativo]="produtoDuplicado?.ativo">
-                  {{ produtoDuplicado?.ativo ? 'Ativo' : 'Inativo' }}
+                  {{ produtoDuplicado?.status }}
                 </p>
               </div>
             </div>
@@ -216,9 +230,11 @@ export class ProdutosComponent implements OnInit, OnDestroy {
   quantidadeProduto = 0;
   estoqueMinimoProduto = 0;
   unidadeMedidaProduto = 0;
+  statusProduto: 'Ativo' | 'Desativado' = 'Ativo';
   imagemProduto: File | null = null;
   previewImagemProduto = '';
   salvandoProduto = false;
+  carregandoEdicao = false;
   erroProduto = '';
 
   // Modal de confirmação produto duplicado
@@ -314,25 +330,51 @@ export class ProdutosComponent implements OnInit, OnDestroy {
     }, 0);
   }
 
-  editar(produto: Produto): void {
+  async editar(produto: Produto): Promise<void> {
     this.modoEdicao = true;
-    this.produtoEditando = produto;
+    this.erroProduto = '';
+    this.carregandoEdicao = true;
+
     this.mostrarModalProduto = true;
+    this.produtoEditando = produto;
     this.nomeProduto = produto.nome;
     this.descricaoProduto = produto.descricao;
     this.categoriaProduto = produto.categoriaNome;
-    this.precoCustoProduto = 0; // Não temos no modelo, talvez adicionar
+    this.precoCustoProduto = produto.precoDeCusto ?? 0;
     this.precoVendaProduto = produto.preco;
-    this.quantidadeProduto = 0; // Não temos no modelo
-    this.estoqueMinimoProduto = 0; // Não temos no modelo
-    this.unidadeMedidaProduto = 0; // Não temos no modelo
+    this.quantidadeProduto = produto.quantidade ?? 0;
+    this.estoqueMinimoProduto = produto.estoqueMinimo ?? 0;
+    this.unidadeMedidaProduto = produto.unidadeMedida ?? 0;
+    this.statusProduto = produto.status;
     this.imagemProduto = null;
     this.previewImagemProduto = produto.imagem || '';
-    this.erroProduto = '';
+
     setTimeout(() => {
       const overlay = document.querySelector('.modal-overlay') as HTMLElement | null;
       overlay?.focus();
     }, 0);
+
+    try {
+      const estabelecimentoParaBuscar = produto.estabelecimentoId && produto.estabelecimentoId > 0 ? produto.estabelecimentoId : this.estabelecimentoId;
+      const detalhe = await this.produtosService.getProdutoById(produto.id, estabelecimentoParaBuscar);
+      this.produtoEditando = detalhe;
+      this.nomeProduto = detalhe.nome;
+      this.descricaoProduto = detalhe.descricao;
+      this.categoriaProduto = detalhe.categoriaNome;
+      this.precoCustoProduto = detalhe.precoDeCusto ?? 0;
+      this.precoVendaProduto = detalhe.preco;
+      this.quantidadeProduto = detalhe.quantidade ?? 0;
+      this.estoqueMinimoProduto = detalhe.estoqueMinimo ?? 0;
+      this.unidadeMedidaProduto = detalhe.unidadeMedida ?? 0;
+      this.statusProduto = detalhe.status;
+      this.imagemProduto = null;
+      this.previewImagemProduto = detalhe.imagem || '';
+    } catch (err) {
+      // Mantém os dados já carregados da lista, caso o GET detalhe falhe.
+      console.error('Erro ao carregar detalhes do produto:', err);
+    } finally {
+      this.carregandoEdicao = false;
+    }
   }
 
   fecharModalProduto(): void {
@@ -349,6 +391,7 @@ export class ProdutosComponent implements OnInit, OnDestroy {
     this.quantidadeProduto = 0;
     this.estoqueMinimoProduto = 0;
     this.unidadeMedidaProduto = 0;
+    this.statusProduto = 'Ativo';
     this.imagemProduto = null;
     if (this.previewImagemProduto) {
       try { URL.revokeObjectURL(this.previewImagemProduto); } catch {}
@@ -435,6 +478,7 @@ export class ProdutosComponent implements OnInit, OnDestroy {
           quantidade: this.quantidadeProduto,
           estoqueMinimo: this.estoqueMinimoProduto,
           unidadeMedida: this.unidadeMedidaProduto,
+          status: this.statusProduto,
           imagem: this.imagemProduto
         });
       } else {
@@ -448,6 +492,7 @@ export class ProdutosComponent implements OnInit, OnDestroy {
           quantidade: this.quantidadeProduto,
           estoqueMinimo: this.estoqueMinimoProduto,
           unidadeMedida: this.unidadeMedidaProduto,
+          status: this.statusProduto,
           imagem: this.imagemProduto
         });
       }
@@ -457,9 +502,10 @@ export class ProdutosComponent implements OnInit, OnDestroy {
       }, 0);
       this.fecharModalProduto();
 
-      if (!eraEdicao) {
+      // Forçar reload completo após salvar para garantir tela atualizada e modal fechado
+      setTimeout(() => {
         window.location.reload();
-      }
+      }, 150);
     } catch (error: any) {
       this.erroProduto = error?.error || error?.error?.mensagem || 'Erro ao salvar produto';
     } finally {
@@ -487,6 +533,9 @@ export class ProdutosComponent implements OnInit, OnDestroy {
       try {
         await this.produtosService.deletarProduto(produto.id, this.estabelecimentoId);
         this.ui.mostrarToast('Produto deletado com sucesso!', 'sucesso');
+        setTimeout(() => {
+          window.location.reload();
+        }, 150);
       } catch (error: any) {
         this.ui.mostrarToast('Erro ao deletar produto', 'erro');
       }

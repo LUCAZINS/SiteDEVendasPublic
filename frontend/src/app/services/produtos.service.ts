@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { BehaviorSubject, Observable, firstValueFrom } from 'rxjs';
-import { Produto, Categoria, Cliente, DashboardMetricas, VendasPorPeriodo, ProdutoMaisVendido } from '../models';
+import { Produto, Categoria, Cliente, DashboardMetricas, VendasPorPeriodo, ProdutoMaisVendido, StatusProduto } from '../models';
 
 @Injectable({
   providedIn: 'root'
@@ -38,6 +38,7 @@ export class ProdutosService {
     quantidade: number;
     estoqueMinimo: number;
     unidadeMedida?: number;
+    status?: StatusProduto;
     imagem?: File | null;
   }): Promise<void> {
     const formData = new FormData();
@@ -50,6 +51,7 @@ export class ProdutosService {
     formData.append('Quantidade', String(payload.quantidade));
     formData.append('EstoqueMinimo', String(payload.estoqueMinimo));
     formData.append('UnidadeMedida', String(payload.unidadeMedida ?? 0));
+    formData.append('Status', payload.status ?? 'Ativo');
 
     if (payload.imagem) {
       formData.append('Imagem', payload.imagem);
@@ -70,6 +72,7 @@ export class ProdutosService {
     quantidade: number;
     estoqueMinimo: number;
     unidadeMedida?: number;
+    status?: StatusProduto;
     imagem?: File | null;
   }): Promise<void> {
     const formData = new FormData();
@@ -82,13 +85,24 @@ export class ProdutosService {
     formData.append('Quantidade', String(payload.quantidade));
     formData.append('EstoqueMinimo', String(payload.estoqueMinimo));
     formData.append('UnidadeMedida', String(payload.unidadeMedida ?? 0));
+    formData.append('Status', payload.status ?? 'Ativo');
 
     if (payload.imagem) {
       formData.append('Imagem', payload.imagem);
     }
 
     await firstValueFrom(this.http.put(`${this.apiBase}/Produto/${payload.id}`, formData));
-    await this.carregarProdutos(payload.estabelecimentoId);
+
+    // Try to fetch the updated product and update local cache so UI refreshes immediately.
+    try {
+      const updated = await firstValueFrom(this.http.get<any>(`${this.apiBase}/Produto/${payload.id}?estabelecimentoId=${payload.estabelecimentoId}`));
+      const mapped = this.mapApiProduto(updated);
+      const produtos = this.produtos$.value.map(p => p.id === mapped.id ? mapped : p);
+      this.produtos$.next(produtos);
+    } catch (err) {
+      // Fallback: reload full list if fetching single product fails
+      await this.carregarProdutos(payload.estabelecimentoId);
+    }
   }
 
   async deletarProduto(id: number, estabelecimentoId: number): Promise<void> {
@@ -100,9 +114,44 @@ export class ProdutosService {
     this.produtos$.next(produtos);
   }
 
+  async getProdutoById(id: number, estabelecimentoId: number): Promise<Produto> {
+    const response = await firstValueFrom(this.http.get<any>(`${this.apiBase}/Produto/${id}?estabelecimentoId=${estabelecimentoId}`));
+    return this.mapApiProduto(response);
+  }
+
   private mapApiProduto(produto: any): Produto {
     const precoVenda = Number(produto?.precoDeVenda ?? produto?.preco ?? 0);
-    const status = Number(produto?.status ?? 0);
+    const precoDeCusto = Number(produto?.precoDeCusto ?? 0);
+    const quantidade = Number(produto?.quantidade ?? 0);
+    const estoqueMinimo = Number(produto?.estoqueMinimo ?? 0);
+    const unidadeMedidaRaw = produto?.unidadeMedida;
+    let unidadeMedida = 0;
+    if (typeof unidadeMedidaRaw === 'number') {
+      unidadeMedida = unidadeMedidaRaw;
+    } else if (typeof unidadeMedidaRaw === 'string') {
+      const u = unidadeMedidaRaw.toLowerCase();
+      if (u.includes('quilo')) {
+        unidadeMedida = 1;
+      } else if (u.includes('litro')) {
+        unidadeMedida = 2;
+      } else if (u.includes('metro')) {
+        unidadeMedida = 3;
+      } else {
+        unidadeMedida = 0;
+      }
+    }
+    const rawStatus = produto?.status ?? 0;
+    let statusProduto: StatusProduto = 'Ativo';
+    if (typeof rawStatus === 'number') {
+      statusProduto = rawStatus === 0 ? 'Ativo' : 'Desativado';
+    } else if (typeof rawStatus === 'string') {
+      const s = rawStatus.toLowerCase();
+      if (s === 'ativo' || s.startsWith('ativ')) {
+        statusProduto = 'Ativo';
+      } else {
+        statusProduto = 'Desativado';
+      }
+    }
 
     return {
       id: Number(produto?.id ?? 0),
@@ -112,7 +161,12 @@ export class ProdutosService {
       nome: String(produto?.nome ?? ''),
       descricao: String(produto?.descricao ?? ''),
       preco: precoVenda,
-      ativo: status === 0,
+      precoDeCusto: precoDeCusto,
+      quantidade: quantidade,
+      estoqueMinimo: estoqueMinimo,
+      unidadeMedida: unidadeMedida,
+      status: statusProduto,
+      ativo: statusProduto === 'Ativo',
       imagem: produto?.imagemUrl ?? produto?.imagem,
       tamanhos: (produto?.tamanhos ?? []).map((t: any) => ({
         id: Number(t?.id ?? 0),

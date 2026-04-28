@@ -89,11 +89,13 @@ namespace BackEndSite1.Controllers
                 EstabelecimentoId = dto.EstabelecimentoId,
                 Categoria = dto.Categoria,
                 Nome = dto.Nome,
+                Descricao = dto.Descricao,
                 PrecoDeCusto = dto.PrecoDeCusto,
                 PrecoDeVenda = dto.PrecoDeVenda,
                 Quantidade = dto.Quantidade,
                 EstoqueMinimo = dto.EstoqueMinimo,
                 UnidadeMedida = dto.UnidadeMedida,
+                Status = dto.Status,
                 ImagemUrl = imagemUrl
             };
 
@@ -134,11 +136,13 @@ namespace BackEndSite1.Controllers
 
             produto.Nome = dto.Nome;
             produto.Categoria = dto.Categoria;
+            produto.Descricao = dto.Descricao;
             produto.PrecoDeCusto = dto.PrecoDeCusto;
             produto.PrecoDeVenda = dto.PrecoDeVenda;
             produto.Quantidade = dto.Quantidade;
             produto.EstoqueMinimo = dto.EstoqueMinimo;
             produto.UnidadeMedida = dto.UnidadeMedida;
+            produto.Status = dto.Status;
             produto.EstabelecimentoId = dto.EstabelecimentoId;
 
             if (dto.Imagem != null && dto.Imagem.Length > 0)

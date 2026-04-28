@@ -6,6 +6,7 @@ export type TipoPagamento = 'PIX' | 'Dinheiro' | 'Débito' | 'Crédito' | 'Merca
 export type TipoEntrega = 'Retirada' | 'Delivery' | 'Balcão';
 export type StatusLoja = 'Aberto' | 'Fechado' | 'Pausado' | 'EncerradoManualmente';
 export type TipoNegocio = 'Quiosque' | 'Lanchonete' | 'Açaíteria' | 'Hamburgueria' | 'Restaurante' | 'Sorveteria' | 'Outro';
+export type StatusProduto = 'Ativo' | 'Desativado';
 
 export interface CadastroEstabelecimentoDto {
   nomeResponsavel: string;
@@ -135,6 +136,11 @@ export interface Produto {
   nome: string;
   descricao: string;
   preco: number;
+  precoDeCusto?: number;
+  quantidade?: number;
+  estoqueMinimo?: number;
+  unidadeMedida?: number;
+  status: StatusProduto;
   ativo: boolean;
   imagem?: string;
   tamanhos?: TamanhoProduto[];
