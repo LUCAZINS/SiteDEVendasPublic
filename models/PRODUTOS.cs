@@ -15,5 +15,6 @@ namespace BackEndSite1.models
         public string? Descricao { get; set; }
         public EnumStatusProduto Status { get; set; }
         public string? ImagemUrl { get; set; }
+        public List<TAMANHOS_PRODUTO> Tamanhos { get; set; } = new();
     }
 }

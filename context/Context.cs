@@ -14,6 +14,8 @@ namespace BackEndSite1.Context
         public DbSet<HistoricoVendas> HistoricoVendas { get; set; }
         public DbSet<ItensCompra> ItensCompra { get; set; }
         public DbSet<PRODUTOS> PRODUTOS { get; set; }
+        public DbSet<CATEGORIAS> CATEGORIAS { get; set; }
+        public DbSet<TAMANHOS_PRODUTO> TAMANHOS_PRODUTO { get; set; }
         public DbSet<Estabelecimento> estabelecimentos { get; set; }
 
         // Configura as propriedades do modelo para melhor compatibilidade com banco de dados.
@@ -33,6 +35,14 @@ namespace BackEndSite1.Context
 
             modelBuilder.Entity<PRODUTOS>()
                 .Property(p => p.PrecoDeVenda)
+                .HasPrecision(10, 2);
+
+            modelBuilder.Entity<TAMANHOS_PRODUTO>()
+                .Property(t => t.ConsumoQuantidade)
+                .HasPrecision(10, 2);
+
+            modelBuilder.Entity<TAMANHOS_PRODUTO>()
+                .Property(t => t.PrecoDeVenda)
                 .HasPrecision(10, 2);
         }
     }

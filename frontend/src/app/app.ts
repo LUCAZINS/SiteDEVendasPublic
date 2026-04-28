@@ -1,0 +1,223 @@
+import { CommonModule } from '@angular/common';
+import { Component, OnInit, OnDestroy, inject } from '@angular/core';
+import { RouterOutlet, Router } from '@angular/router';
+import { UiService } from './services/ui.service';
+import { AuthService } from './services/auth.service';
+import { EstabelecimentoService } from './services/estabelecimento.service';
+import { SidebarComponent, TopbarComponent, ToastComponent, ModalComponent } from './components';
+import { LoginResponse, Estabelecimento, StatusLoja } from './models';
+import { Subject } from 'rxjs';
+import { takeUntil } from 'rxjs/operators';
+
+@Component({
+  selector: 'app-root',
+  standalone: true,
+  imports: [
+    CommonModule,
+    RouterOutlet,
+    SidebarComponent,
+    TopbarComponent,
+    ToastComponent,
+    ModalComponent
+  ],
+  template: `
+    <!-- Auth Pages -->
+    <ng-container *ngIf="!sessao">
+      <router-outlet></router-outlet>
+    </ng-container>
+
+    <!-- Admin Layout -->
+    <ng-container *ngIf="sessao && isAdmin">
+      <div class="admin-layout">
+        <header class="admin-header">
+          <h1>Admin Master - Quiosque Control</h1>
+          <button class="logout-btn" (click)="logout()">Sair</button>
+        </header>
+        <main class="admin-content">
+          <router-outlet></router-outlet>
+        </main>
+      </div>
+    </ng-container>
+
+    <!-- Dev Layout -->
+    <ng-container *ngIf="sessao && isDev">
+      <div class="dev-layout">
+        <aside class="dev-rail">
+          <div class="dev-brand">
+            <span class="dev-badge">DEV</span>
+            <div>
+              <h1>Quiosque Dev Center</h1>
+              <p>Ambiente administrativo de suporte</p>
+            </div>
+          </div>
+
+          <div class="dev-user">
+            <span class="dev-avatar">{{ sessao.nome.charAt(0).toUpperCase() }}</span>
+            <div>
+              <strong>{{ sessao.nome }}</strong>
+              <p>{{ sessao.email }}</p>
+            </div>
+          </div>
+
+          <div class="dev-shortcuts">
+            <button type="button" (click)="irPara('/dev')">Painel DEV</button>
+            <button type="button" (click)="irPara('/dev/estabelecimentos')">Estabelecimentos</button>
+            <button type="button" (click)="irPara('/admin/estabelecimentos')">Admin legado</button>
+          </div>
+
+          <button class="logout-btn dev-logout" (click)="logout()">Sair</button>
+        </aside>
+
+        <main class="dev-shell">
+          <header class="dev-header">
+            <div>
+              <p class="eyebrow">Conta Dev</p>
+              <h2>Ferramentas de operação e supervisão</h2>
+            </div>
+            <div class="dev-status">Acesso total ao painel</div>
+          </header>
+
+          <section class="dev-content">
+            <router-outlet></router-outlet>
+          </section>
+        </main>
+      </div>
+    </ng-container>
+
+    <!-- Estabelecimento Layout -->
+    <ng-container *ngIf="sessao && isEstabelecimento">
+      <div class="app-layout">
+        <!-- Sidebar -->
+        <app-sidebar
+          [collapsed]="sidebarCollapsed"
+          (onToggle)="toggleSidebar()"
+          (onLogout)="logout()"
+        ></app-sidebar>
+
+        <!-- Main Content -->
+        <main class="main-content" [class.sidebar-collapsed]="sidebarCollapsed">
+          <!-- Topbar -->
+          <app-topbar
+            [estabelecimento]="estabelecimentoData"
+            [sessao]="sessao"
+            [statusLoja]="statusLoja"
+            [tema]="tema"
+            [notificacoes]="notificacoes"
+            (onNotificacoes)="mostrarNotificacoes()"
+            (onTema)="alternarTema()"
+          ></app-topbar>
+
+          <!-- Router Outlet -->
+          <div class="page-content">
+            <router-outlet></router-outlet>
+          </div>
+        </main>
+      </div>
+
+      <!-- Toast Notifications -->
+      <app-toast
+        [toasts]="toasts"
+        (onRemover)="ui.removerToast($event)"
+      ></app-toast>
+
+      <!-- Modals -->
+      <app-modal
+        [modals]="modals"
+        (onFechar)="ui.fecharModal($event)"
+      ></app-modal>
+    </ng-container>
+  `,
+  styleUrl: './app.scss'
+})
+export class App implements OnInit, OnDestroy {
+  readonly ui = inject(UiService);
+  private readonly auth = inject(AuthService);
+  private readonly estabelecimentoService = inject(EstabelecimentoService);
+  private readonly router = inject(Router);
+  private destroy$ = new Subject<void>();
+
+  sessao: LoginResponse | null = null;
+  estabelecimentoData: Estabelecimento | null = null;
+  statusLoja: StatusLoja = 'Fechado';
+  tema: 'light' | 'dark' = 'light';
+  sidebarCollapsed = false;
+  notificacoes = 1;
+  toasts: any[] = [];
+  modals: any[] = [];
+
+  get isAdmin(): boolean {
+    return this.auth.isAdmin();
+  }
+
+  get isDev(): boolean {
+    return this.auth.isDev();
+  }
+
+  get isEstabelecimento(): boolean {
+    return this.auth.isEstabelecimento();
+  }
+
+  ngOnInit(): void {
+    // Restaurar tema
+    this.tema = (localStorage.getItem('quiosque-theme') as 'light' | 'dark') ?? 'light';
+    this.aplicarTema();
+
+    // Restaurar sessão
+    this.auth.restaurarSessao();
+
+    // Inscrever em dados
+    this.auth.getSessao$().pipe(takeUntil(this.destroy$)).subscribe(sessao => {
+      this.sessao = sessao;
+      if (!sessao) {
+        this.router.navigate(['/login']);
+      }
+    });
+
+    this.estabelecimentoService.getEstabelecimento$().pipe(takeUntil(this.destroy$)).subscribe(est => {
+      this.estabelecimentoData = est;
+    });
+
+    this.estabelecimentoService.getStatusLoja$().pipe(takeUntil(this.destroy$)).subscribe(status => {
+      this.statusLoja = status;
+    });
+
+    this.ui.getToasts$().pipe(takeUntil(this.destroy$)).subscribe(toasts => {
+      this.toasts = toasts;
+    });
+
+    this.ui.getModals$().pipe(takeUntil(this.destroy$)).subscribe(modals => {
+      this.modals = modals;
+    });
+  }
+
+  ngOnDestroy(): void {
+    this.destroy$.next();
+    this.destroy$.complete();
+  }
+
+  toggleSidebar(): void {
+    this.sidebarCollapsed = !this.sidebarCollapsed;
+  }
+
+  irPara(caminho: string): void {
+    this.router.navigate([caminho]);
+  }
+
+  logout(): void {
+    this.auth.logout();
+  }
+
+  mostrarNotificacoes(): void {
+    this.ui.mostrarToast('Você tem 1 pedido aguardando aprovação', 'aviso');
+  }
+
+  alternarTema(): void {
+    this.tema = this.tema === 'light' ? 'dark' : 'light';
+    localStorage.setItem('quiosque-theme', this.tema);
+    this.aplicarTema();
+  }
+
+  private aplicarTema(): void {
+    document.documentElement.setAttribute('data-theme', this.tema);
+  }
+}

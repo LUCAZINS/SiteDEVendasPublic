@@ -1,0 +1,281 @@
+import { Component, OnInit, OnDestroy, inject } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { UiService } from '../services/ui.service';
+import { EstabelecimentoService } from '../services/estabelecimento.service';
+import { DashboardService } from '../services/produtos.service';
+import { PedidosService } from '../services/pedidos.service';
+import { DashboardMetricas, VendasPorPeriodo, ProdutoMaisVendido, Pedido } from '../models';
+import { Subject } from 'rxjs';
+import { takeUntil } from 'rxjs/operators';
+
+@Component({
+  selector: 'app-dashboard',
+  standalone: true,
+  imports: [CommonModule],
+  template: `
+    <div class="dashboard-container">
+      <!-- Header com Operações -->
+      <section class="operacional">
+        <div class="card operacional-card">
+          <div class="header-operacional">
+            <div>
+              <h2>Gestão do Expediente</h2>
+              <p>Controle o horário de funcionamento da sua loja</p>
+            </div>
+            <div class="status-indicator" [class]="statusLoja | lowercase">
+              {{ statusLoja === 'Aberto' ? '🟢' : '🔴' }}
+              {{ statusLoja }}
+            </div>
+          </div>
+
+          <div class="operacional-buttons">
+            <button class="btn primary" *ngIf="statusLoja !== 'Aberto'" (click)="abrirExpediente()">
+              🔓 Abrir Expediente
+            </button>
+            <button class="btn danger" *ngIf="statusLoja === 'Aberto'" (click)="encerrarExpediente()">
+              🔒 Encerrar Expediente
+            </button>
+            <button class="btn secondary" *ngIf="statusLoja === 'Aberto'" (click)="pausarLoja()">
+              ⏸️ Pausar Temporariamente
+            </button>
+            <button class="btn secondary" *ngIf="statusLoja === 'Pausado'" (click)="reabrirLoja()">
+              ▶️ Reabrir Loja
+            </button>
+          </div>
+
+          <div class="time-info">
+            <p>Horário atual: <strong>{{ horaAtual }}</strong></p>
+            <p *ngIf="statusLoja === 'Aberto'">Próximo fechamento: <strong>22:00</strong></p>
+          </div>
+        </div>
+      </section>
+
+      <!-- KPIs Principais -->
+      <section class="kpis" *ngIf="metricas">
+        <div class="kpi-card">
+          <div class="kpi-icon">💰</div>
+          <div class="kpi-content">
+            <p class="kpi-label">Vendas Hoje</p>
+            <h3 class="kpi-value">R$ {{ metricas.vendasDia | number: '1.2-2' }}</h3>
+          </div>
+        </div>
+
+        <div class="kpi-card">
+          <div class="kpi-icon">📋</div>
+          <div class="kpi-content">
+            <p class="kpi-label">Pedidos Hoje</p>
+            <h3 class="kpi-value">{{ metricas.pedidosHoje }}</h3>
+          </div>
+        </div>
+
+        <div class="kpi-card">
+          <div class="kpi-icon">⏳</div>
+          <div class="kpi-content">
+            <p class="kpi-label">Pendentes</p>
+            <h3 class="kpi-value">{{ metricas.pedidosPendentes }}</h3>
+          </div>
+        </div>
+
+        <div class="kpi-card">
+          <div class="kpi-icon">⏸️</div>
+          <div class="kpi-content">
+            <p class="kpi-label">Aguardando Aprovação</p>
+            <h3 class="kpi-value">{{ metricas.pedidosAguardandoAprovacao }}</h3>
+          </div>
+        </div>
+
+        <div class="kpi-card">
+          <div class="kpi-icon">📊</div>
+          <div class="kpi-content">
+            <p class="kpi-label">Ticket Médio</p>
+            <h3 class="kpi-value">R$ {{ metricas.ticketMedio | number: '1.2-2' }}</h3>
+          </div>
+        </div>
+
+        <div class="kpi-card">
+          <div class="kpi-icon">🛍️</div>
+          <div class="kpi-content">
+            <p class="kpi-label">Produtos Vendidos</p>
+            <h3 class="kpi-value">{{ metricas.produtosVendidos }}</h3>
+          </div>
+        </div>
+
+        <div class="kpi-card">
+          <div class="kpi-icon">👥</div>
+          <div class="kpi-content">
+            <p class="kpi-label">Clientes Novos</p>
+            <h3 class="kpi-value">{{ metricas.clientesNovos }}</h3>
+          </div>
+        </div>
+
+        <div class="kpi-card">
+          <div class="kpi-icon">📈</div>
+          <div class="kpi-content">
+            <p class="kpi-label">Faturamento Mês</p>
+            <h3 class="kpi-value">R$ {{ metricas.faturamentoMensal | number: '1.2-2' }}</h3>
+          </div>
+        </div>
+
+        <div class="kpi-card">
+          <div class="kpi-icon">💹</div>
+          <div class="kpi-content">
+            <p class="kpi-label">Lucro Estimado</p>
+            <h3 class="kpi-value">R$ {{ metricas.lucroEstimado | number: '1.2-2' }}</h3>
+          </div>
+        </div>
+      </section>
+
+      <!-- Gráficos -->
+      <section class="charts">
+        <div class="card chart-card">
+          <h3>Vendas por Dia (Últimos 7 dias)</h3>
+          <div class="simple-chart">
+            <div *ngFor="let venda of vendasPorPeriodo" class="bar-item">
+              <div class="bar" [style.height.%]="(venda.valor / 3850) * 100"></div>
+              <span class="label">{{ venda.data | slice: 5 }}</span>
+              <span class="value">R$ {{ venda.valor | number: '1.2-2' }}</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="card chart-card">
+          <h3>Produtos Mais Vendidos</h3>
+          <div class="products-chart">
+            <div *ngFor="let produto of produtosMaisVendidos" class="product-item">
+              <div class="product-info">
+                <p class="product-name">{{ produto.nome }}</p>
+                <p class="product-qty">{{ produto.quantidade }} unidades</p>
+              </div>
+              <p class="product-value">R$ {{ produto.valor | number: '1.2-2' }}</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Últimos Pedidos -->
+      <section class="recent-orders" *ngIf="pedidosRecentes.length > 0">
+        <div class="card">
+          <div class="section-header">
+            <h3>Últimos Pedidos</h3>
+            <a href="/pedidos" class="link-more">Ver todos →</a>
+          </div>
+
+          <table class="orders-table">
+            <thead>
+              <tr>
+                <th>Número</th>
+                <th>Cliente</th>
+                <th>Valor</th>
+                <th>Status</th>
+                <th>Tipo</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let pedido of pedidosRecentes">
+                <td class="number">{{ pedido.numero }}</td>
+                <td class="client">{{ pedido.clienteNome }}</td>
+                <td class="value">R$ {{ pedido.total | number: '1.2-2' }}</td>
+                <td class="status">
+                  <span [class]="'status-badge ' + (pedido.status | lowercase)">
+                    {{ pedido.status }}
+                  </span>
+                </td>
+                <td class="type">{{ pedido.tipoEntrega }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  `,
+  styleUrl: './dashboard.component.scss'
+})
+export class DashboardComponent implements OnInit, OnDestroy {
+  private readonly ui = inject(UiService);
+  private readonly estabelecimento = inject(EstabelecimentoService);
+  private readonly dashboard = inject(DashboardService);
+  private readonly pedidos = inject(PedidosService);
+  private destroy$ = new Subject<void>();
+
+  statusLoja$ = this.estabelecimento.getStatusLoja$();
+  metricas: DashboardMetricas | null = null;
+  vendasPorPeriodo: VendasPorPeriodo[] = [];
+  produtosMaisVendidos: ProdutoMaisVendido[] = [];
+  pedidosRecentes: Pedido[] = [];
+  statusLoja = 'Aberto';
+  horaAtual = '';
+
+  ngOnInit(): void {
+    this.statusLoja$.pipe(takeUntil(this.destroy$)).subscribe(status => {
+      this.statusLoja = status;
+    });
+
+    this.dashboard.getMetricas$().pipe(takeUntil(this.destroy$)).subscribe(metricas => {
+      this.metricas = metricas;
+    });
+
+    this.dashboard.getVendasPorPeriodo$().pipe(takeUntil(this.destroy$)).subscribe(vendas => {
+      this.vendasPorPeriodo = vendas;
+    });
+
+    this.dashboard.getProdutosMaisVendidos$().pipe(takeUntil(this.destroy$)).subscribe(produtos => {
+      this.produtosMaisVendidos = produtos;
+    });
+
+    this.pedidos.getPedidos$().pipe(takeUntil(this.destroy$)).subscribe(pedidos => {
+      this.pedidosRecentes = pedidos.slice(0, 5);
+    });
+
+    this.atualizarHora();
+    setInterval(() => this.atualizarHora(), 1000);
+  }
+
+  ngOnDestroy(): void {
+    this.destroy$.next();
+    this.destroy$.complete();
+  }
+
+  async abrirExpediente(): Promise<void> {
+    try {
+      await this.estabelecimento.abrirExpediente();
+    } catch (error) {
+      console.error('Erro ao abrir expediente:', error);
+    }
+  }
+
+  async encerrarExpediente(): Promise<void> {
+    const confirmado = await this.ui.confirmar(
+      'Encerrar Expediente',
+      'Tem certeza que deseja encerrar o expediente? Novos pedidos não serão aceitos.'
+    );
+
+    if (confirmado) {
+      try {
+        await this.estabelecimento.encerrarExpediente();
+      } catch (error) {
+        console.error('Erro ao encerrar expediente:', error);
+      }
+    }
+  }
+
+  async pausarLoja(): Promise<void> {
+    try {
+      await this.estabelecimento.pausarTemporariamente();
+    } catch (error) {
+      console.error('Erro ao pausar loja:', error);
+    }
+  }
+
+  async reabrirLoja(): Promise<void> {
+    try {
+      await this.estabelecimento.reabrirLoja();
+    } catch (error) {
+      console.error('Erro ao reabrir loja:', error);
+    }
+  }
+
+  private atualizarHora(): void {
+    const agora = new Date();
+    this.horaAtual = agora.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  }
+}

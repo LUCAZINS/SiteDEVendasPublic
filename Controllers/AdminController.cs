@@ -12,7 +12,7 @@ namespace BackEndSite1.Controllers
     [Route("api/[controller]")]
     public class AdminController : ControllerBase
     {
-        private static readonly string[] DefaultDevAdminEmails = ["lv998393623@gmail.com"];
+        private static readonly string[] DefaultDevEmails = ["lv998393623@gmail.com"];
 
         private readonly OrganizadorContext _context;
         private readonly CloudinaryService _cloudinaryService;
@@ -28,7 +28,7 @@ namespace BackEndSite1.Controllers
         [HttpGet("estabelecimentos")]
         public async Task<IActionResult> GetEstabelecimentos([FromQuery] string adminEmail, [FromQuery] EnumStatusEstabelecimento? status = null)
         {
-            if (!IsDevAdmin(adminEmail))
+            if (!IsDevUser(adminEmail))
             {
                 return Unauthorized("Acesso restrito ao administrador DEV.");
             }
@@ -49,7 +49,7 @@ namespace BackEndSite1.Controllers
         [HttpPut("estabelecimentos/{id}/status")]
         public async Task<IActionResult> AlterarStatus(int id, [FromForm] AlterarStatusEstabelecimentoDto request)
         {
-            if (!IsDevAdmin(request.AdminEmail))
+            if (!IsDevUser(request.AdminEmail))
             {
                 return Unauthorized("Acesso restrito ao administrador DEV.");
             }
@@ -74,7 +74,7 @@ namespace BackEndSite1.Controllers
         [HttpPut("estabelecimentos/{id}")]
         public async Task<IActionResult> AtualizarDados(int id, [FromForm] EstabelecimentoCreateDto request)
         {
-            if (!IsDevAdmin(request.AdminEmail))
+            if (!IsDevUser(request.AdminEmail))
             {
                 return Unauthorized("Acesso restrito ao administrador DEV.");
             }
@@ -88,9 +88,21 @@ namespace BackEndSite1.Controllers
             estabelecimento.Nome = request.Nome;
             estabelecimento.Email = request.Email;
             estabelecimento.GoogleId = request.GoogleId;
+            estabelecimento.Slug = await EnsureUniqueSlugAsync(
+                string.IsNullOrWhiteSpace(request.Slug) ? request.Nome : request.Slug,
+                estabelecimento.Id);
+            estabelecimento.CorTema = string.IsNullOrWhiteSpace(request.CorTema) ? "#7bdff2" : request.CorTema;
+            estabelecimento.TaxaEntrega = request.TaxaEntrega;
             estabelecimento.Telefone = request.Telefone;
             estabelecimento.Endereco = request.Endereco;
-            estabelecimento.HorarioFuncionamento = request.HorarioFuncionamento;
+            estabelecimento.HorarioInicio = request.HorarioInicio;
+            estabelecimento.HorarioFim = request.HorarioFim;
+            estabelecimento.HorarioFuncionamento = BuildHorarioFuncionamento(request.HorarioInicio, request.HorarioFim, request.HorarioFuncionamento);
+            estabelecimento.TipoAcessoPermitido = request.TipoAcessoPermitido ?? estabelecimento.TipoAcessoPermitido;
+            estabelecimento.TemDelivery = request.TemDelivery ?? estabelecimento.TemDelivery;
+            estabelecimento.TemDashboard = request.TemDashboard ?? estabelecimento.TemDashboard;
+            estabelecimento.TemCliente = request.TemCliente ?? estabelecimento.TemCliente;
+            estabelecimento.TemPagamentoAutomatico = request.TemPagamentoAutomatico ?? estabelecimento.TemPagamentoAutomatico;
 
             if (request.Imagem != null && request.Imagem.Length > 0)
             {
@@ -109,7 +121,7 @@ namespace BackEndSite1.Controllers
         [HttpPost("estabelecimentos/{id}/reset")]
         public async Task<IActionResult> ResetarAcesso(int id, [FromBody] AdminEmailRequestDto request)
         {
-            if (!IsDevAdmin(request.AdminEmail))
+            if (!IsDevUser(request.AdminEmail))
             {
                 return Unauthorized("Acesso restrito ao administrador DEV.");
             }
@@ -127,7 +139,27 @@ namespace BackEndSite1.Controllers
             return Ok(new { mensagem = "Acesso resetado com sucesso." });
         }
 
-        private bool IsDevAdmin(string? email)
+        [HttpDelete("estabelecimentos/{id}")]
+        public async Task<IActionResult> DeletarEstabelecimento(int id, [FromQuery] string adminEmail)
+        {
+            if (!IsDevUser(adminEmail))
+            {
+                return Unauthorized("Acesso restrito ao administrador DEV.");
+            }
+
+            var estabelecimento = await _context.estabelecimentos.FindAsync(id);
+            if (estabelecimento == null)
+            {
+                return NotFound("Estabelecimento nao encontrado.");
+            }
+
+            _context.estabelecimentos.Remove(estabelecimento);
+            await _context.SaveChangesAsync();
+
+            return Ok(new { mensagem = "Estabelecimento deletado com sucesso." });
+        }
+
+        private bool IsDevUser(string? email)
         {
             var normalized = NormalizeEmail(email);
             if (string.IsNullOrEmpty(normalized))
@@ -136,8 +168,8 @@ namespace BackEndSite1.Controllers
             }
 
             var configured = _configuration
-                .GetSection("Authentication:DevAdminEmails")
-                .Get<string[]>() ?? DefaultDevAdminEmails;
+                .GetSection("Authentication:DevEmails")
+                .Get<string[]>() ?? DefaultDevEmails;
 
             return configured.Any(x => NormalizeEmail(x) == normalized);
         }
@@ -176,6 +208,31 @@ namespace BackEndSite1.Controllers
             }
 
             return $"{local}@{domain}";
+        }
+
+        private async Task<string> EnsureUniqueSlugAsync(string baseValue, int currentId)
+        {
+            var baseSlug = SlugHelper.Generate(baseValue);
+            var slug = baseSlug;
+            var counter = 2;
+
+            while (await _context.estabelecimentos.AnyAsync(x => x.Id != currentId && x.Slug == slug))
+            {
+                slug = $"{baseSlug}-{counter}";
+                counter++;
+            }
+
+            return slug;
+        }
+
+        private static string? BuildHorarioFuncionamento(string? inicio, string? fim, string? legacy)
+        {
+            if (!string.IsNullOrWhiteSpace(inicio) && !string.IsNullOrWhiteSpace(fim))
+            {
+                return $"{inicio} às {fim}";
+            }
+
+            return legacy;
         }
     }
 }

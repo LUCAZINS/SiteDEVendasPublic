@@ -260,7 +260,11 @@ C:\Users\User\Desktop\Quiosque\BackEndSite1\bin\Debug\net10.0\Google.Apis.Auth.d
 C:\Users\User\Desktop\Quiosque\BackEndSite1\bin\Debug\net10.0\Google.Apis.Core.dll
 C:\Users\User\Desktop\Quiosque\BackEndSite1\bin\Debug\net10.0\System.Management.dll
 C:\Users\User\Desktop\Quiosque\BackEndSite1\bin\Debug\net10.0\runtimes\win\lib\net7.0\System.Management.dll
+C:\Users\User\Desktop\Quiosque\BackEndSite1\obj\Debug\net10.0\BackEndSite1.sourcelink.json
+C:\Users\User\Desktop\Quiosque\BackEndSite1\bin\Debug\net10.0\frontend\angular.json
 C:\Users\User\Desktop\Quiosque\BackEndSite1\bin\Debug\net10.0\frontend\package-lock.json
 C:\Users\User\Desktop\Quiosque\BackEndSite1\bin\Debug\net10.0\frontend\package.json
+C:\Users\User\Desktop\Quiosque\BackEndSite1\bin\Debug\net10.0\frontend\tsconfig.app.json
 C:\Users\User\Desktop\Quiosque\BackEndSite1\bin\Debug\net10.0\frontend\tsconfig.json
-C:\Users\User\Desktop\Quiosque\BackEndSite1\bin\Debug\net10.0\frontend\tsconfig.node.json
+C:\Users\User\Desktop\Quiosque\BackEndSite1\bin\Debug\net10.0\frontend\tsconfig.spec.json
+C:\Users\User\Desktop\Quiosque\BackEndSite1\bin\Debug\net10.0\frontend\dist\frontend\prerendered-routes.json

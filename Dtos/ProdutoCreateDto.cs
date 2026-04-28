@@ -15,5 +15,6 @@ namespace BackEndSite1.Dtos
         public int EstoqueMinimo { get; set; }
         public EnumUnidadeMedida UnidadeMedida { get; set; } = EnumUnidadeMedida.Unidade;
         public IFormFile? Imagem { get; set; }
+        public string? TamanhosJson { get; set; }
     }
 }

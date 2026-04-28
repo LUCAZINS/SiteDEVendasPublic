@@ -6,6 +6,8 @@ using Google.Apis.Auth;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
 
 namespace BackEndSite1.Controllers
 {
@@ -13,7 +15,7 @@ namespace BackEndSite1.Controllers
     [Route("api/[controller]")]
     public class AuthController : ControllerBase
     {
-        private static readonly string[] DefaultDevAdminEmails = ["lv998393623@gmail.com"];
+        private static readonly string[] DefaultDevEmails = ["lv998393623@gmail.com"];
 
         private readonly OrganizadorContext _context;
         private readonly IConfiguration _configuration;
@@ -42,7 +44,7 @@ namespace BackEndSite1.Controllers
 
                 var payload = await GoogleJsonWebSignature.ValidateAsync(request.Token, settings);
 
-                if (IsDevAdmin(payload.Email))
+                if (IsDevUser(payload.Email))
                 {
                     return Ok(new LoginGoogleResponseDto
                     {
@@ -53,6 +55,11 @@ namespace BackEndSite1.Controllers
                         Nome = payload.Name,
                         ImagemUrl = payload.Picture,
                         StatusEstabelecimento = null,
+                        TipoAcessoPermitido = EnumTipoAcesso.Dev,
+                        TemDelivery = true,
+                        TemDashboard = true,
+                        TemCliente = true,
+                        TemPagamentoAutomatico = true,
                         PodeAcessarPainel = true,
                         PrecisaConfiguracaoInicial = false
                     });
@@ -69,6 +76,13 @@ namespace BackEndSite1.Controllers
                         Email = payload.Email,
                         GoogleId = payload.Subject,
                         ImagemUrl = payload.Picture,
+                        CorTema = "#7bdff2",
+                        TaxaEntrega = 0,
+                        TipoAcessoPermitido = EnumTipoAcesso.Estabelecimento,
+                        TemDelivery = true,
+                        TemDashboard = true,
+                        TemCliente = true,
+                        TemPagamentoAutomatico = false,
                         Status = EnumStatusEstabelecimento.Pendente,
                         ConfiguracaoInicialConcluida = false
                     };
@@ -76,6 +90,12 @@ namespace BackEndSite1.Controllers
                     _context.estabelecimentos.Add(estabelecimento);
                     await _context.SaveChangesAsync();
                     estabelecimento.EstabelecimentoId = estabelecimento.Id;
+                    estabelecimento.Slug = await EnsureUniqueSlugAsync(estabelecimento.Nome, estabelecimento.Id);
+                    await _context.SaveChangesAsync();
+                }
+                else if (string.IsNullOrWhiteSpace(estabelecimento.Slug))
+                {
+                    estabelecimento.Slug = await EnsureUniqueSlugAsync(estabelecimento.Nome, estabelecimento.Id);
                     await _context.SaveChangesAsync();
                 }
 
@@ -90,6 +110,11 @@ namespace BackEndSite1.Controllers
                     Nome = estabelecimento.Nome,
                     ImagemUrl = estabelecimento.ImagemUrl,
                     StatusEstabelecimento = estabelecimento.Status,
+                    TipoAcessoPermitido = estabelecimento.TipoAcessoPermitido,
+                    TemDelivery = estabelecimento.TemDelivery,
+                    TemDashboard = estabelecimento.TemDashboard,
+                    TemCliente = estabelecimento.TemCliente,
+                    TemPagamentoAutomatico = estabelecimento.TemPagamentoAutomatico,
                     PodeAcessarPainel = estabelecimento.Status == EnumStatusEstabelecimento.Aprovado,
                     PrecisaConfiguracaoInicial = estabelecimento.Status == EnumStatusEstabelecimento.Aprovado && !estabelecimento.ConfiguracaoInicialConcluida
                 });
@@ -126,7 +151,7 @@ namespace BackEndSite1.Controllers
                 });
             }
 
-            if (!IsDevAdmin(request.Email) || !string.Equals(request.Senha, configuredPassword, StringComparison.Ordinal))
+            if (!IsDevUser(request.Email) || !string.Equals(request.Senha, configuredPassword, StringComparison.Ordinal))
             {
                 return Unauthorized(new LoginGoogleResponseDto
                 {
@@ -144,22 +169,68 @@ namespace BackEndSite1.Controllers
                 Nome = "Administrador DEV",
                 ImagemUrl = null,
                 StatusEstabelecimento = null,
+                TipoAcessoPermitido = EnumTipoAcesso.Dev,
+                TemDelivery = true,
+                TemDashboard = true,
+                TemCliente = true,
+                TemPagamentoAutomatico = true,
                 PodeAcessarPainel = true,
                 PrecisaConfiguracaoInicial = false
+            });
+        }
+
+        [HttpPost("login")]
+        public async Task<IActionResult> LoginEstabelecimento([FromBody] EstabelecimentoLoginRequest request)
+        {
+            if (request == null || string.IsNullOrWhiteSpace(request.Email) || string.IsNullOrWhiteSpace(request.Senha))
+            {
+                return BadRequest(new LoginGoogleResponseDto
+                {
+                    Mensagem = "Informe email e senha.",
+                    PodeAcessarPainel = false
+                });
+            }
+
+            var email = request.Email.Trim().ToLowerInvariant();
+            var estabelecimento = await _context.estabelecimentos
+                .FirstOrDefaultAsync(x => x.Email.ToLower() == email);
+
+            if (estabelecimento == null || !VerifyPassword(request.Senha, estabelecimento.SenhaHash))
+            {
+                return Unauthorized(new LoginGoogleResponseDto
+                {
+                    Mensagem = "E-mail ou senha inválidos.",
+                    PodeAcessarPainel = false
+                });
+            }
+
+            return Ok(new LoginGoogleResponseDto
+            {
+                Mensagem = estabelecimento.Status == EnumStatusEstabelecimento.Aprovado
+                    ? "Login realizado com sucesso."
+                    : "Seu cadastro foi recebido e aguarda aprovação do DEV.",
+                TipoAcesso = EnumTipoAcesso.Estabelecimento,
+                EstabelecimentoId = estabelecimento.Id,
+                Email = estabelecimento.Email,
+                Nome = estabelecimento.Nome,
+                ImagemUrl = estabelecimento.ImagemUrl,
+                StatusEstabelecimento = estabelecimento.Status,
+                TipoAcessoPermitido = estabelecimento.TipoAcessoPermitido,
+                TemDelivery = estabelecimento.TemDelivery,
+                TemDashboard = estabelecimento.TemDashboard,
+                TemCliente = estabelecimento.TemCliente,
+                TemPagamentoAutomatico = estabelecimento.TemPagamentoAutomatico,
+                PodeAcessarPainel = estabelecimento.Status == EnumStatusEstabelecimento.Aprovado,
+                PrecisaConfiguracaoInicial = estabelecimento.Status == EnumStatusEstabelecimento.Aprovado && !estabelecimento.ConfiguracaoInicialConcluida
             });
         }
 
         [HttpPost("estabelecimento")]
         public async Task<IActionResult> PostEstabelecimento([FromForm] EstabelecimentoCreateDto request)
         {
-            if (request.EstabelecimentoId <= 0)
+            if (string.IsNullOrWhiteSpace(request.Nome) || string.IsNullOrWhiteSpace(request.Email) || string.IsNullOrWhiteSpace(request.Senha))
             {
-                return BadRequest("Informe um estabelecimentoId valido.");
-            }
-
-            if (string.IsNullOrWhiteSpace(request.Nome) || string.IsNullOrWhiteSpace(request.Email))
-            {
-                return BadRequest("Nome e Email sao obrigatorios.");
+                return BadRequest("Nome, Email e Senha sao obrigatorios.");
             }
 
             var estabelecimento = new Estabelecimento
@@ -168,9 +239,19 @@ namespace BackEndSite1.Controllers
                 Nome = request.Nome,
                 Email = request.Email,
                 GoogleId = request.GoogleId,
+                SenhaHash = HashPassword(request.Senha),
+                CorTema = string.IsNullOrWhiteSpace(request.CorTema) ? "#7bdff2" : request.CorTema,
+                TaxaEntrega = request.TaxaEntrega,
                 Telefone = request.Telefone,
                 Endereco = request.Endereco,
-                HorarioFuncionamento = request.HorarioFuncionamento,
+                HorarioInicio = request.HorarioInicio,
+                HorarioFim = request.HorarioFim,
+                HorarioFuncionamento = BuildHorarioFuncionamento(request.HorarioInicio, request.HorarioFim, request.HorarioFuncionamento),
+                TipoAcessoPermitido = request.TipoAcessoPermitido ?? EnumTipoAcesso.Estabelecimento,
+                TemDelivery = request.TemDelivery ?? true,
+                TemDashboard = request.TemDashboard ?? true,
+                TemCliente = request.TemCliente ?? true,
+                TemPagamentoAutomatico = request.TemPagamentoAutomatico ?? false,
                 Status = EnumStatusEstabelecimento.Pendente,
                 ConfiguracaoInicialConcluida = false
             };
@@ -184,9 +265,34 @@ namespace BackEndSite1.Controllers
             await _context.SaveChangesAsync();
 
             estabelecimento.EstabelecimentoId = estabelecimento.Id;
+            estabelecimento.Slug = await EnsureUniqueSlugAsync(
+                string.IsNullOrWhiteSpace(request.Slug) ? estabelecimento.Nome : request.Slug,
+                estabelecimento.Id);
             await _context.SaveChangesAsync();
 
             return Ok(estabelecimento);
+        }
+
+        private static string HashPassword(string password)
+        {
+            if (string.IsNullOrWhiteSpace(password))
+            {
+                return string.Empty;
+            }
+
+            using var sha = SHA256.Create();
+            var hash = sha.ComputeHash(Encoding.UTF8.GetBytes(password));
+            return Convert.ToBase64String(hash);
+        }
+
+        private static bool VerifyPassword(string password, string hash)
+        {
+            if (string.IsNullOrWhiteSpace(password) || string.IsNullOrWhiteSpace(hash))
+            {
+                return false;
+            }
+
+            return string.Equals(HashPassword(password), hash, StringComparison.Ordinal);
         }
 
         [HttpGet("{id}")]
@@ -238,9 +344,21 @@ namespace BackEndSite1.Controllers
             estabelecimento.Nome = request.Nome;
             estabelecimento.Email = request.Email;
             estabelecimento.GoogleId = request.GoogleId;
+            estabelecimento.Slug = await EnsureUniqueSlugAsync(
+                string.IsNullOrWhiteSpace(request.Slug) ? request.Nome : request.Slug,
+                estabelecimento.Id);
+            estabelecimento.CorTema = string.IsNullOrWhiteSpace(request.CorTema) ? "#7bdff2" : request.CorTema;
+            estabelecimento.TaxaEntrega = request.TaxaEntrega;
             estabelecimento.Telefone = request.Telefone;
             estabelecimento.Endereco = request.Endereco;
-            estabelecimento.HorarioFuncionamento = request.HorarioFuncionamento;
+            estabelecimento.HorarioInicio = request.HorarioInicio;
+            estabelecimento.HorarioFim = request.HorarioFim;
+            estabelecimento.HorarioFuncionamento = BuildHorarioFuncionamento(request.HorarioInicio, request.HorarioFim, request.HorarioFuncionamento);
+            estabelecimento.TipoAcessoPermitido = request.TipoAcessoPermitido ?? estabelecimento.TipoAcessoPermitido;
+            estabelecimento.TemDelivery = request.TemDelivery ?? estabelecimento.TemDelivery;
+            estabelecimento.TemDashboard = request.TemDashboard ?? estabelecimento.TemDashboard;
+            estabelecimento.TemCliente = request.TemCliente ?? estabelecimento.TemCliente;
+            estabelecimento.TemPagamentoAutomatico = request.TemPagamentoAutomatico ?? estabelecimento.TemPagamentoAutomatico;
 
             if (request.Imagem != null && request.Imagem.Length > 0)
             {
@@ -273,7 +391,7 @@ namespace BackEndSite1.Controllers
             return Ok(new { mensagem = "Estabelecimento deletado com sucesso." });
         }
 
-        private bool IsDevAdmin(string? email)
+        private bool IsDevUser(string? email)
         {
             var normalized = NormalizeEmail(email);
             if (string.IsNullOrEmpty(normalized))
@@ -282,8 +400,8 @@ namespace BackEndSite1.Controllers
             }
 
             var configured = _configuration
-                .GetSection("Authentication:DevAdminEmails")
-                .Get<string[]>() ?? DefaultDevAdminEmails;
+                .GetSection("Authentication:DevEmails")
+                .Get<string[]>() ?? DefaultDevEmails;
 
             return configured.Any(x => NormalizeEmail(x) == normalized);
         }
@@ -322,6 +440,31 @@ namespace BackEndSite1.Controllers
             }
 
             return $"{local}@{domain}";
+        }
+
+        private async Task<string> EnsureUniqueSlugAsync(string baseValue, int currentId)
+        {
+            var baseSlug = SlugHelper.Generate(baseValue);
+            var slug = baseSlug;
+            var counter = 2;
+
+            while (await _context.estabelecimentos.AnyAsync(x => x.Id != currentId && x.Slug == slug))
+            {
+                slug = $"{baseSlug}-{counter}";
+                counter++;
+            }
+
+            return slug;
+        }
+
+        private static string? BuildHorarioFuncionamento(string? inicio, string? fim, string? legacy)
+        {
+            if (!string.IsNullOrWhiteSpace(inicio) && !string.IsNullOrWhiteSpace(fim))
+            {
+                return $"{inicio} às {fim}";
+            }
+
+            return legacy;
         }
     }
 }

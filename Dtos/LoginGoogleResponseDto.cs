@@ -11,6 +11,11 @@ namespace BackEndSite1.Dtos
         public string Nome { get; set; } = string.Empty;
         public string? ImagemUrl { get; set; }
         public EnumStatusEstabelecimento? StatusEstabelecimento { get; set; }
+        public EnumTipoAcesso TipoAcessoPermitido { get; set; } = EnumTipoAcesso.Estabelecimento;
+        public bool TemDelivery { get; set; }
+        public bool TemDashboard { get; set; }
+        public bool TemCliente { get; set; }
+        public bool TemPagamentoAutomatico { get; set; }
         public bool PodeAcessarPainel { get; set; }
         public bool PrecisaConfiguracaoInicial { get; set; }
     }

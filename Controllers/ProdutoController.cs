@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using BackEndSite1.Context;
@@ -32,6 +33,7 @@ namespace BackEndSite1.Controllers
             }
 
             var produtos = await _context.PRODUTOS
+                .Include(p => p.Tamanhos)
                 .Where(p => p.EstabelecimentoId == estabelecimentoId)
                 .ToListAsync();
             return Ok(produtos);
@@ -46,6 +48,7 @@ namespace BackEndSite1.Controllers
             }
 
             var produto = await _context.PRODUTOS
+                .Include(p => p.Tamanhos)
                 .FirstOrDefaultAsync(p => p.Id == id && p.EstabelecimentoId == estabelecimentoId);
 
             if (produto == null)
@@ -97,6 +100,8 @@ namespace BackEndSite1.Controllers
             _context.PRODUTOS.Add(produto);
             await _context.SaveChangesAsync();
 
+            await SaveProdutoTamanhosAsync(produto.Id, dto.TamanhosJson);
+
             return CreatedAtAction(nameof(GetProdutoById), new { id = produto.Id }, produto);
         }
 
@@ -109,6 +114,7 @@ namespace BackEndSite1.Controllers
             }
 
             var produto = await _context.PRODUTOS
+                .Include(p => p.Tamanhos)
                 .FirstOrDefaultAsync(p => p.Id == id && p.EstabelecimentoId == dto.EstabelecimentoId);
 
             if (produto == null)
@@ -141,8 +147,43 @@ namespace BackEndSite1.Controllers
             }
 
             await _context.SaveChangesAsync();
+            await SaveProdutoTamanhosAsync(produto.Id, dto.TamanhosJson);
 
             return NoContent();
+        }
+
+        private async Task SaveProdutoTamanhosAsync(int produtoId, string? tamanhosJson)
+        {
+            var existing = await _context.TAMANHOS_PRODUTO.Where(t => t.ProdutoId == produtoId).ToListAsync();
+            _context.TAMANHOS_PRODUTO.RemoveRange(existing);
+
+            if (!string.IsNullOrWhiteSpace(tamanhosJson))
+            {
+                try
+                {
+                    var tamanhos = JsonSerializer.Deserialize<List<ProdutoTamanhoDto>>(tamanhosJson);
+                    if (tamanhos != null)
+                    {
+                        foreach (var item in tamanhos)
+                        {
+                            _context.TAMANHOS_PRODUTO.Add(new TAMANHOS_PRODUTO
+                            {
+                                ProdutoId = produtoId,
+                                Nome = item.Nome,
+                                ConsumoQuantidade = item.ConsumoQuantidade,
+                                UnidadeMedida = item.UnidadeMedida,
+                                PrecoDeVenda = item.PrecoDeVenda
+                            });
+                        }
+                    }
+                }
+                catch
+                {
+                    // Ignora dados de tamanhos invalidos.
+                }
+            }
+
+            await _context.SaveChangesAsync();
         }
 
         [HttpDelete("{id}")]

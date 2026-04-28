@@ -54,9 +54,16 @@ namespace BackEndSite1.Controllers
             estabelecimento.Nome = request.Nome;
             estabelecimento.Email = request.Email;
             estabelecimento.GoogleId = request.GoogleId;
+            estabelecimento.Slug = await EnsureUniqueSlugAsync(
+                string.IsNullOrWhiteSpace(request.Slug) ? request.Nome : request.Slug,
+                estabelecimento.Id);
+            estabelecimento.CorTema = string.IsNullOrWhiteSpace(request.CorTema) ? "#7bdff2" : request.CorTema;
+            estabelecimento.TaxaEntrega = request.TaxaEntrega;
             estabelecimento.Telefone = request.Telefone;
             estabelecimento.Endereco = request.Endereco;
-            estabelecimento.HorarioFuncionamento = request.HorarioFuncionamento;
+            estabelecimento.HorarioInicio = request.HorarioInicio;
+            estabelecimento.HorarioFim = request.HorarioFim;
+            estabelecimento.HorarioFuncionamento = BuildHorarioFuncionamento(request.HorarioInicio, request.HorarioFim, request.HorarioFuncionamento);
             estabelecimento.ConfiguracaoInicialConcluida = true;
 
             if (request.Imagem != null && request.Imagem.Length > 0)
@@ -71,6 +78,31 @@ namespace BackEndSite1.Controllers
 
             await _context.SaveChangesAsync();
             return Ok(estabelecimento);
+        }
+
+        private async Task<string> EnsureUniqueSlugAsync(string baseValue, int currentId)
+        {
+            var baseSlug = SlugHelper.Generate(baseValue);
+            var slug = baseSlug;
+            var counter = 2;
+
+            while (await _context.estabelecimentos.AnyAsync(x => x.Id != currentId && x.Slug == slug))
+            {
+                slug = $"{baseSlug}-{counter}";
+                counter++;
+            }
+
+            return slug;
+        }
+
+        private static string? BuildHorarioFuncionamento(string? inicio, string? fim, string? legacy)
+        {
+            if (!string.IsNullOrWhiteSpace(inicio) && !string.IsNullOrWhiteSpace(fim))
+            {
+                return $"{inicio} às {fim}";
+            }
+
+            return legacy;
         }
     }
 }

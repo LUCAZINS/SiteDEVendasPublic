@@ -22,6 +22,31 @@ namespace BackEndSite1.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("BackEndSite1.models.CATEGORIAS", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("EstabelecimentoId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("ImagemUrl")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Nome")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EstabelecimentoId");
+
+                    b.ToTable("CATEGORIAS");
+                });
+
             modelBuilder.Entity("BackEndSite1.models.Cliente", b =>
                 {
                     b.Property<int>("Id")
@@ -61,6 +86,13 @@ namespace BackEndSite1.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<bool>("ConfiguracaoInicialConcluida")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("CorTema")
+                        .IsRequired()
+                        .HasColumnType("text");
+
                     b.Property<string>("Email")
                         .IsRequired()
                         .HasColumnType("text");
@@ -71,28 +103,57 @@ namespace BackEndSite1.Migrations
                     b.Property<int>("EstabelecimentoId")
                         .HasColumnType("integer");
 
+                    b.Property<string>("GoogleId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("HorarioFim")
+                        .HasColumnType("text");
+
                     b.Property<string>("HorarioFuncionamento")
                         .HasColumnType("text");
 
-                    b.Property<string>("GoogleId")
-                        .IsRequired()
+                    b.Property<string>("HorarioInicio")
                         .HasColumnType("text");
 
                     b.Property<string>("ImagemUrl")
                         .HasColumnType("text");
 
-                    b.Property<bool>("ConfiguracaoInicialConcluida")
-                        .HasColumnType("boolean");
+                    b.Property<string>("Nome")
+                        .IsRequired()
+                        .HasColumnType("text");
 
-                    b.Property<string>("Telefone")
+                    b.Property<string>("SenhaHash")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Slug")
+                        .IsRequired()
                         .HasColumnType("text");
 
                     b.Property<int>("Status")
                         .HasColumnType("integer");
 
-                    b.Property<string>("Nome")
-                        .IsRequired()
+                    b.Property<decimal>("TaxaEntrega")
+                        .HasColumnType("numeric");
+
+                    b.Property<string>("Telefone")
                         .HasColumnType("text");
+
+                    b.Property<bool>("TemCliente")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("TemDashboard")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("TemDelivery")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("TemPagamentoAutomatico")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("TipoAcessoPermitido")
+                        .HasColumnType("integer");
 
                     b.Property<string>("Token")
                         .IsRequired()
@@ -235,10 +296,10 @@ namespace BackEndSite1.Migrations
                     b.Property<int>("Quantidade")
                         .HasColumnType("integer");
 
-                    b.Property<int>("UnidadeMedida")
+                    b.Property<int>("Status")
                         .HasColumnType("integer");
 
-                    b.Property<int>("Status")
+                    b.Property<int>("UnidadeMedida")
                         .HasColumnType("integer");
 
                     b.HasKey("Id");
@@ -246,6 +307,50 @@ namespace BackEndSite1.Migrations
                     b.HasIndex("EstabelecimentoId");
 
                     b.ToTable("PRODUTOS");
+                });
+
+            modelBuilder.Entity("BackEndSite1.models.TAMANHOS_PRODUTO", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("ConsumoQuantidade")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("numeric(10,2)");
+
+                    b.Property<string>("Nome")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<decimal?>("PrecoDeVenda")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("numeric(10,2)");
+
+                    b.Property<int>("ProdutoId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("UnidadeMedida")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProdutoId");
+
+                    b.ToTable("TAMANHOS_PRODUTO");
+                });
+
+            modelBuilder.Entity("BackEndSite1.models.CATEGORIAS", b =>
+                {
+                    b.HasOne("BackEndSite1.models.Estabelecimento", "Estabelecimento")
+                        .WithMany()
+                        .HasForeignKey("EstabelecimentoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Estabelecimento");
                 });
 
             modelBuilder.Entity("BackEndSite1.models.ItensCompra", b =>
@@ -268,9 +373,25 @@ namespace BackEndSite1.Migrations
                     b.Navigation("Estabelecimento");
                 });
 
+            modelBuilder.Entity("BackEndSite1.models.TAMANHOS_PRODUTO", b =>
+                {
+                    b.HasOne("BackEndSite1.models.PRODUTOS", "Produto")
+                        .WithMany("Tamanhos")
+                        .HasForeignKey("ProdutoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Produto");
+                });
+
             modelBuilder.Entity("BackEndSite1.models.Cliente", b =>
                 {
                     b.Navigation("Carrinho");
+                });
+
+            modelBuilder.Entity("BackEndSite1.models.PRODUTOS", b =>
+                {
+                    b.Navigation("Tamanhos");
                 });
 #pragma warning restore 612, 618
         }
