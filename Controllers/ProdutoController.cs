@@ -25,7 +25,7 @@ namespace BackEndSite1.Controllers
         }
 
         [HttpGet]
-        public async Task<ActionResult<IEnumerable<PRODUTOS>>> GetProdutos([FromQuery] int estabelecimentoId)
+        public async Task<ActionResult<IEnumerable<ProdutoResponseDto>>> GetProdutos([FromQuery] int estabelecimentoId)
         {
             if (estabelecimentoId <= 0)
             {
@@ -33,14 +33,18 @@ namespace BackEndSite1.Controllers
             }
 
             var produtos = await _context.PRODUTOS
+                .AsNoTracking()
                 .Include(p => p.Tamanhos)
                 .Where(p => p.EstabelecimentoId == estabelecimentoId)
                 .ToListAsync();
-            return Ok(produtos);
+
+            var dtos = produtos.Select(p => MapProdutoDto(p)).ToList();
+
+            return Ok(dtos);
         }
 
         [HttpGet("{id}")]
-        public async Task<ActionResult<PRODUTOS>> GetProdutoById(int id, [FromQuery] int estabelecimentoId)
+        public async Task<ActionResult<ProdutoResponseDto>> GetProdutoById(int id, [FromQuery] int estabelecimentoId)
         {
             if (estabelecimentoId <= 0)
             {
@@ -48,6 +52,7 @@ namespace BackEndSite1.Controllers
             }
 
             var produto = await _context.PRODUTOS
+                .AsNoTracking()
                 .Include(p => p.Tamanhos)
                 .FirstOrDefaultAsync(p => p.Id == id && p.EstabelecimentoId == estabelecimentoId);
 
@@ -56,11 +61,12 @@ namespace BackEndSite1.Controllers
                 return NotFound("Produto nao encontrado.");
             }
 
-            return Ok(produto);
+            var dto = MapProdutoDto(produto);
+            return Ok(dto);
         }
 
         [HttpPost]
-        public async Task<ActionResult<PRODUTOS>> PostProduto([FromForm] ProdutoCreateDto dto)
+        public async Task<ActionResult<ProdutoResponseDto>> PostProduto([FromForm] ProdutoCreateDto dto)
         {
             if (dto.EstabelecimentoId <= 0)
             {
@@ -104,11 +110,13 @@ namespace BackEndSite1.Controllers
 
             await SaveProdutoTamanhosAsync(produto.Id, dto.TamanhosJson);
 
-            return CreatedAtAction(nameof(GetProdutoById), new { id = produto.Id }, produto);
+            var produtoDto = MapProdutoDto(produto);
+
+            return CreatedAtAction(nameof(GetProdutoById), new { id = produto.Id }, produtoDto);
         }
 
         [HttpPut("{id}")]
-        public async Task<IActionResult> PutProduto(int id, [FromForm] ProdutoCreateDto dto)
+        public async Task<ActionResult<ProdutoResponseDto>> PutProduto(int id, [FromForm] ProdutoCreateDto dto)
         {
             if (dto.EstabelecimentoId <= 0)
             {
@@ -153,7 +161,9 @@ namespace BackEndSite1.Controllers
             await _context.SaveChangesAsync();
             await SaveProdutoTamanhosAsync(produto.Id, dto.TamanhosJson);
 
-            return NoContent();
+            var response = MapProdutoDto(produto);
+
+            return Ok(response);
         }
 
         private async Task SaveProdutoTamanhosAsync(int produtoId, string? tamanhosJson)
@@ -209,6 +219,33 @@ namespace BackEndSite1.Controllers
             await _context.SaveChangesAsync();
 
             return NoContent();
+        }
+
+        private ProdutoResponseDto MapProdutoDto(PRODUTOS produto)
+        {
+            return new ProdutoResponseDto
+            {
+                Id = produto.Id,
+                EstabelecimentoId = produto.EstabelecimentoId,
+                Categoria = produto.Categoria,
+                Nome = produto.Nome,
+                Descricao = produto.Descricao,
+                PrecoDeCusto = produto.PrecoDeCusto,
+                PrecoDeVenda = produto.PrecoDeVenda,
+                Quantidade = produto.Quantidade,
+                EstoqueMinimo = produto.EstoqueMinimo,
+                UnidadeMedida = produto.UnidadeMedida,
+                Status = produto.Status,
+                ImagemUrl = produto.ImagemUrl,
+                Tamanhos = produto.Tamanhos?.Select(t => new TamanhoProdutoDto
+                {
+                    Id = t.Id,
+                    Nome = t.Nome,
+                    ConsumoQuantidade = t.ConsumoQuantidade,
+                    UnidadeMedida = t.UnidadeMedida,
+                    PrecoDeVenda = t.PrecoDeVenda ?? 0
+                }).ToList() ?? new List<TamanhoProdutoDto>()
+            };
         }
 
         private bool ProdutoExists(int id)

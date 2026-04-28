@@ -523,6 +523,159 @@ textarea {
   min-height: 80px;
 }
 
+/* Tamanhos e Consumo */
+.tamanhos-field {
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  padding: 16px;
+  background: var(--bg-secondary);
+
+  .field-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+    padding-bottom: 12px;
+    border-bottom: 2px solid var(--border-color);
+
+    span {
+      font-weight: 600;
+      font-size: 14px;
+      color: var(--text-primary);
+    }
+  }
+
+  .tamanho-header {
+    display: grid;
+    grid-template-columns: 1.5fr 1fr 0.8fr 1fr 0.6fr;
+    gap: 12px;
+    padding: 12px;
+    background: var(--bg-primary);
+    border-radius: 8px;
+    margin-bottom: 12px;
+    font-weight: 600;
+    font-size: 12px;
+    color: var(--text-secondary);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+
+    .col-nome { grid-column: 1; }
+    .col-consumo { grid-column: 2; }
+    .col-unidade { grid-column: 3; }
+    .col-preco { grid-column: 4; }
+    .col-acao { grid-column: 5; text-align: center; }
+  }
+
+  .tamanho-row {
+    margin-bottom: 12px;
+
+    .tamanho-field-wrapper {
+      display: grid;
+      grid-template-columns: 1.5fr 1fr 0.8fr 1fr 0.6fr;
+      gap: 12px;
+      align-items: flex-start;
+      padding: 12px;
+      background: var(--bg-primary);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      transition: all 0.2s ease;
+
+      &:hover {
+        border-color: var(--accent);
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+      }
+
+      [class^="col-"] {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+
+        input, select {
+          padding: 10px 12px;
+          border: 1px solid var(--border-color);
+          border-radius: 6px;
+          background: var(--bg-primary);
+          color: var(--text-primary);
+          font-size: 13px;
+
+          &:focus {
+            outline: none;
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px rgba(15, 157, 88, 0.1);
+          }
+        }
+      }
+
+      .col-nome {
+        grid-column: 1;
+
+        input::placeholder {
+          color: var(--text-secondary);
+        }
+      }
+
+      .col-consumo {
+        grid-column: 2;
+      }
+
+      .col-unidade {
+        grid-column: 3;
+      }
+
+      .col-preco {
+        grid-column: 4;
+      }
+
+      .col-acao {
+        grid-column: 5;
+        align-items: center;
+        justify-content: center;
+
+        .btn {
+          width: 100%;
+          padding: 8px 12px;
+          font-size: 12px;
+        }
+      }
+
+      .field-hint {
+        font-size: 11px;
+        color: var(--text-secondary);
+        font-weight: 500;
+        text-transform: uppercase;
+        letter-spacing: 0.03em;
+        line-height: 1.2;
+      }
+    }
+  }
+
+  .helper-text {
+    background: #fef3c7;
+    border: 1px solid #fcd34d;
+    border-radius: 8px;
+    padding: 14px 16px;
+    margin-top: 16px;
+    font-size: 13px;
+    color: #78350f;
+    line-height: 1.6;
+
+    p {
+      margin: 0 0 8px 0;
+
+      &:last-child {
+        margin-bottom: 0;
+      }
+
+      small {
+        display: block;
+        font-size: 12px;
+        margin-top: 4px;
+        opacity: 0.85;
+      }
+    }
+  }
+}
+
 /* Clientes */
 .clientes-table {
   width: 100%;
@@ -579,6 +732,40 @@ textarea {
 
   .grid {
     grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  }
+
+  .tamanhos-field {
+    .tamanho-header {
+      display: none;
+    }
+
+    .tamanho-row {
+      .tamanho-field-wrapper {
+        grid-template-columns: 1fr;
+
+        [class^="col-"] {
+          width: 100%;
+
+          &::before {
+            content: attr(data-label);
+            font-weight: 600;
+            font-size: 12px;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            margin-bottom: 4px;
+          }
+        }
+
+        .col-acao {
+          grid-column: 1;
+          flex-direction: row;
+
+          .btn {
+            width: 100%;
+          }
+        }
+      }
+    }
   }
 
   .clientes-table {

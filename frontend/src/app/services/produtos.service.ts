@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { BehaviorSubject, Observable, firstValueFrom } from 'rxjs';
-import { Produto, Categoria, Cliente, DashboardMetricas, VendasPorPeriodo, ProdutoMaisVendido, StatusProduto } from '../models';
+import { Produto, Categoria, Cliente, DashboardMetricas, VendasPorPeriodo, ProdutoMaisVendido, StatusProduto, TamanhoProduto } from '../models';
 
 @Injectable({
   providedIn: 'root'
@@ -39,6 +39,7 @@ export class ProdutosService {
     estoqueMinimo: number;
     unidadeMedida?: number;
     status?: StatusProduto;
+    tamanhos?: TamanhoProduto[];
     imagem?: File | null;
   }): Promise<void> {
     const formData = new FormData();
@@ -52,6 +53,12 @@ export class ProdutosService {
     formData.append('EstoqueMinimo', String(payload.estoqueMinimo));
     formData.append('UnidadeMedida', String(payload.unidadeMedida ?? 0));
     formData.append('Status', payload.status ?? 'Ativo');
+    formData.append('TamanhosJson', JSON.stringify((payload.tamanhos || []).filter(t => (t?.nome || '').trim()).map(t => ({
+      Nome: t.nome,
+      ConsumoQuantidade: Number(t.consumoQuantidade ?? 0),
+      UnidadeMedida: Number(t.unidadeMedida ?? 0),
+      PrecoDeVenda: Number(t.precoAdional ?? 0)
+    }))));
 
     if (payload.imagem) {
       formData.append('Imagem', payload.imagem);
@@ -73,6 +80,7 @@ export class ProdutosService {
     estoqueMinimo: number;
     unidadeMedida?: number;
     status?: StatusProduto;
+    tamanhos?: TamanhoProduto[];
     imagem?: File | null;
   }): Promise<void> {
     const formData = new FormData();
@@ -86,6 +94,12 @@ export class ProdutosService {
     formData.append('EstoqueMinimo', String(payload.estoqueMinimo));
     formData.append('UnidadeMedida', String(payload.unidadeMedida ?? 0));
     formData.append('Status', payload.status ?? 'Ativo');
+    formData.append('TamanhosJson', JSON.stringify((payload.tamanhos || []).filter(t => (t?.nome || '').trim()).map(t => ({
+      Nome: t.nome,
+      ConsumoQuantidade: Number(t.consumoQuantidade ?? 0),
+      UnidadeMedida: Number(t.unidadeMedida ?? 0),
+      PrecoDeVenda: Number(t.precoAdional ?? 0)
+    }))));
 
     if (payload.imagem) {
       formData.append('Imagem', payload.imagem);
@@ -171,6 +185,8 @@ export class ProdutosService {
       tamanhos: (produto?.tamanhos ?? []).map((t: any) => ({
         id: Number(t?.id ?? 0),
         nome: String(t?.nome ?? ''),
+        consumoQuantidade: Number(t?.consumoQuantidade ?? 0),
+        unidadeMedida: Number(t?.unidadeMedida ?? 0),
         precoAdional: Number(t?.precoDeVenda ?? 0)
       })),
       criadoEm: new Date(),

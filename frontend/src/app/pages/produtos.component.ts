@@ -4,7 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { UiService } from '../services/ui.service';
 import { AuthService } from '../services/auth.service';
 import { ProdutosService, CategoriasService, ClientesService } from '../services/produtos.service';
-import { Produto, Categoria, Cliente } from '../models';
+import { Produto, Categoria, Cliente, TamanhoProduto } from '../models';
 import { Subject } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
 
@@ -135,6 +135,74 @@ import { takeUntil } from 'rxjs/operators';
               </select>
             </label>
 
+            <div class="field tamanhos-field">
+              <div class="field-header">
+                <span>Tamanhos e consumo</span>
+                <button type="button" class="btn secondary" (click)="adicionarTamanho()">+ Adicionar tamanho</button>
+              </div>
+
+              <!-- Cabeçalho da tabela de tamanhos -->
+              <div *ngIf="tamanhosProduto.length > 0" class="tamanho-header">
+                <div class="col-nome">Nome do tamanho</div>
+                <div class="col-consumo">Qtd. consumida</div>
+                <div class="col-unidade">Unidade</div>
+                <div class="col-preco">Preço adicional</div>
+                <div class="col-acao"></div>
+              </div>
+
+              <!-- Linhas de tamanhos -->
+              <div *ngFor="let tamanho of tamanhosProduto; let i = index" class="tamanho-row">
+                <div class="tamanho-field-wrapper">
+                  <div class="col-nome">
+                    <input
+                      type="text"
+                      placeholder="Ex.: Pequeno, Médio, Grande"
+                      [(ngModel)]="tamanhosProduto[i].nome"
+                      [ngModelOptions]="{ standalone: true }"
+                    />
+                    <small class="field-hint">Identifique este tamanho</small>
+                  </div>
+                  <div class="col-consumo">
+                    <input
+                      type="number"
+                      step="0.01"
+                      placeholder="0.00"
+                      [(ngModel)]="tamanhosProduto[i].consumoQuantidade"
+                      [ngModelOptions]="{ standalone: true }"
+                    />
+                    <small class="field-hint">Quanto sai do estoque</small>
+                  </div>
+                  <div class="col-unidade">
+                    <select [(ngModel)]="tamanhosProduto[i].unidadeMedida" [ngModelOptions]="{ standalone: true }">
+                      <option [ngValue]="0">Unidade</option>
+                      <option [ngValue]="1">Quilograma</option>
+                      <option [ngValue]="2">Litro</option>
+                      <option [ngValue]="3">Metro</option>
+                    </select>
+                    <small class="field-hint">Medida de consumo</small>
+                  </div>
+                  <div class="col-preco">
+                    <input
+                      type="number"
+                      step="0.01"
+                      placeholder="0.00"
+                      [(ngModel)]="tamanhosProduto[i].precoAdional"
+                      [ngModelOptions]="{ standalone: true }"
+                    />
+                    <small class="field-hint">Valor a mais para vender</small>
+                  </div>
+                  <div class="col-acao">
+                    <button type="button" class="btn danger" (click)="removerTamanho(i)">Remover</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="helper-text" *ngIf="tamanhosProduto.length === 0">
+                <p>📌 Adicione tamanhos para controlar a quantidade consumida de cada variação.</p>
+                <p><small>Exemplo: Um produto de 500g pode ter tamanhos "Pequeno" (250g), "Médio" (500g), "Grande" (1kg)</small></p>
+              </div>
+            </div>
+
             <label class="field upload-field">
               <span>Imagem do produto</span>
               <input type="file" accept="image/*" (change)="onImagemProdutoSelecionada($event)" />
@@ -231,6 +299,7 @@ export class ProdutosComponent implements OnInit, OnDestroy {
   estoqueMinimoProduto = 0;
   unidadeMedidaProduto = 0;
   statusProduto: 'Ativo' | 'Desativado' = 'Ativo';
+  tamanhosProduto: TamanhoProduto[] = [];
   imagemProduto: File | null = null;
   previewImagemProduto = '';
   salvandoProduto = false;
@@ -324,6 +393,7 @@ export class ProdutosComponent implements OnInit, OnDestroy {
     this.modoEdicao = false;
     this.produtoEditando = null;
     this.limparFormularioProduto();
+    this.tamanhosProduto = [this.criarTamanhoVazio()];
     setTimeout(() => {
       const overlay = document.querySelector('.modal-overlay') as HTMLElement | null;
       overlay?.focus();
@@ -348,6 +418,7 @@ export class ProdutosComponent implements OnInit, OnDestroy {
     this.statusProduto = produto.status;
     this.imagemProduto = null;
     this.previewImagemProduto = produto.imagem || '';
+    this.tamanhosProduto = this.normalizarTamanhos(produto.tamanhos);
 
     setTimeout(() => {
       const overlay = document.querySelector('.modal-overlay') as HTMLElement | null;
@@ -369,6 +440,7 @@ export class ProdutosComponent implements OnInit, OnDestroy {
       this.statusProduto = detalhe.status;
       this.imagemProduto = null;
       this.previewImagemProduto = detalhe.imagem || '';
+      this.tamanhosProduto = this.normalizarTamanhos(detalhe.tamanhos);
     } catch (err) {
       // Mantém os dados já carregados da lista, caso o GET detalhe falhe.
       console.error('Erro ao carregar detalhes do produto:', err);
@@ -392,6 +464,7 @@ export class ProdutosComponent implements OnInit, OnDestroy {
     this.estoqueMinimoProduto = 0;
     this.unidadeMedidaProduto = 0;
     this.statusProduto = 'Ativo';
+    this.tamanhosProduto = [];
     this.imagemProduto = null;
     if (this.previewImagemProduto) {
       try { URL.revokeObjectURL(this.previewImagemProduto); } catch {}
@@ -415,6 +488,39 @@ export class ProdutosComponent implements OnInit, OnDestroy {
     if (arquivo) {
       this.previewImagemProduto = URL.createObjectURL(arquivo);
     }
+  }
+
+  adicionarTamanho(): void {
+    this.tamanhosProduto = [...this.tamanhosProduto, this.criarTamanhoVazio()];
+  }
+
+  removerTamanho(index: number): void {
+    this.tamanhosProduto = this.tamanhosProduto.filter((_, i) => i !== index);
+    if (this.tamanhosProduto.length === 0) {
+      this.tamanhosProduto = [this.criarTamanhoVazio()];
+    }
+  }
+
+  private criarTamanhoVazio(): TamanhoProduto {
+    return {
+      id: 0,
+      nome: '',
+      consumoQuantidade: 0,
+      unidadeMedida: 0,
+      precoAdional: 0
+    };
+  }
+
+  private normalizarTamanhos(tamanhos?: TamanhoProduto[] | null): TamanhoProduto[] {
+    const lista = (tamanhos || []).map(t => ({
+      id: Number(t?.id ?? 0),
+      nome: String(t?.nome ?? ''),
+      consumoQuantidade: Number((t as any)?.consumoQuantidade ?? 0),
+      unidadeMedida: Number((t as any)?.unidadeMedida ?? 0),
+      precoAdional: Number((t as any)?.precoAdional ?? (t as any)?.precoDeVenda ?? 0)
+    }));
+
+    return lista.length > 0 ? lista : [this.criarTamanhoVazio()];
   }
 
   async salvarProduto(): Promise<void> {
@@ -479,6 +585,7 @@ export class ProdutosComponent implements OnInit, OnDestroy {
           estoqueMinimo: this.estoqueMinimoProduto,
           unidadeMedida: this.unidadeMedidaProduto,
           status: this.statusProduto,
+          tamanhos: this.tamanhosProduto,
           imagem: this.imagemProduto
         });
       } else {
@@ -493,6 +600,7 @@ export class ProdutosComponent implements OnInit, OnDestroy {
           estoqueMinimo: this.estoqueMinimoProduto,
           unidadeMedida: this.unidadeMedidaProduto,
           status: this.statusProduto,
+          tamanhos: this.tamanhosProduto,
           imagem: this.imagemProduto
         });
       }

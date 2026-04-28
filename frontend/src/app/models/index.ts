@@ -151,6 +151,8 @@ export interface Produto {
 export interface TamanhoProduto {
   id: number;
   nome: string;
+  consumoQuantidade: number;
+  unidadeMedida: number;
   precoAdional: number;
 }
 
