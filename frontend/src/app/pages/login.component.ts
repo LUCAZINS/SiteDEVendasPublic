@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { UiService } from '../services/ui.service';
 import { AuthService } from '../services/auth.service';
+import { emailValido } from '../utils/validacao-br';
 
 @Component({
   selector: 'app-login',
@@ -25,7 +26,7 @@ import { AuthService } from '../services/auth.service';
 
               <label class="form-group">
                 <span>E-mail</span>
-                <input type="email" [(ngModel)]="email" placeholder="seu@email.com" />
+                <input type="email" [(ngModel)]="email" (blur)="normalizarEmail()" placeholder="seu@email.com" />
               </label>
 
               <label class="form-group">
@@ -127,6 +128,11 @@ export class LoginComponent {
       return;
     }
 
+    if (!emailValido(this.email)) {
+      this.erro = 'Informe um e-mail valido';
+      return;
+    }
+
     this.carregando = true;
     try {
       await this.auth.login(this.email, this.senha);
@@ -160,6 +166,11 @@ export class LoginComponent {
       return;
     }
 
+    if (!emailValido(this.email)) {
+      this.erro = 'Informe um e-mail valido';
+      return;
+    }
+
     this.carregando = true;
     try {
       await this.auth.loginDev(this.email, this.senha);
@@ -172,6 +183,10 @@ export class LoginComponent {
 
   mostrarEsqueciSenha(): void {
     this.ui.mostrarToast('Esqueci minha senha ainda não está disponível. Em breve terá suporte.', 'info');
+  }
+
+  normalizarEmail(): void {
+    this.email = this.email.trim().toLowerCase();
   }
 
   private carregarGoogleIdentity(): void {

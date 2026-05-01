@@ -144,12 +144,20 @@ export class ProdutosService {
       unidadeMedida = unidadeMedidaRaw;
     } else if (typeof unidadeMedidaRaw === 'string') {
       const u = unidadeMedidaRaw.toLowerCase();
-      if (u.includes('quilo')) {
+      if (u.includes('grama')) {
         unidadeMedida = 1;
-      } else if (u.includes('litro')) {
+      } else if (u.includes('quilo')) {
         unidadeMedida = 2;
-      } else if (u.includes('metro')) {
+      } else if (u.includes('mililitro')) {
         unidadeMedida = 3;
+      } else if (u.includes('litro')) {
+        unidadeMedida = 4;
+      } else if (u.includes('porcao') || u.includes('porção')) {
+        unidadeMedida = 5;
+      } else if (u.includes('caixa')) {
+        unidadeMedida = 6;
+      } else if (u.includes('pacote')) {
+        unidadeMedida = 7;
       } else {
         unidadeMedida = 0;
       }

@@ -5,6 +5,7 @@ import { Router } from '@angular/router';
 import { UiService } from '../services/ui.service';
 import { EstabelecimentoService } from '../services/estabelecimento.service';
 import { CadastroEstabelecimentoDto, TipoNegocio } from '../models';
+import { cepValido, cpfOuCnpjValido, emailValido, enderecoMinimoValido, formatarCep, formatarCpfCnpj } from '../utils/validacao-br';
 
 @Component({
   selector: 'app-cadastro-estabelecimento',
@@ -33,7 +34,7 @@ import { CadastroEstabelecimentoDto, TipoNegocio } from '../models';
               </label>
               <label>
                 E-mail
-                <input type="email" [(ngModel)]="form.email" name="email" />
+                <input type="email" [(ngModel)]="form.email" name="email" (blur)="normalizarEmail()" />
               </label>
               <label>
                 Senha
@@ -59,7 +60,7 @@ import { CadastroEstabelecimentoDto, TipoNegocio } from '../models';
               </label>
               <label>
                 CNPJ ou CPF
-                <input type="text" [(ngModel)]="form.documento" name="documento" />
+                <input type="text" [(ngModel)]="form.documento" name="documento" (ngModelChange)="formatarDocumento($event)" maxlength="18" />
               </label>
               <label>
                 Tipo de negócio
@@ -81,7 +82,7 @@ import { CadastroEstabelecimentoDto, TipoNegocio } from '../models';
               </label>
               <label>
                 CEP
-                <input type="text" [(ngModel)]="form.cep" name="cep" />
+                <input type="text" [(ngModel)]="form.cep" name="cep" (ngModelChange)="formatarCepCadastro($event)" maxlength="9" inputmode="numeric" />
               </label>
             </div>
           </section>
@@ -225,7 +226,23 @@ export class CadastroEstabelecimentoComponent {
     if (!this.form.cidade.trim()) return 'Cidade é obrigatória.';
     if (!this.form.estado.trim()) return 'Estado é obrigatório.';
     if (!this.form.cep.trim()) return 'CEP é obrigatório.';
+    if (!emailValido(this.form.email)) return 'Informe um e-mail valido.';
+    if (!cpfOuCnpjValido(this.form.documento)) return 'Informe um CNPJ ou CPF valido.';
+    if (!enderecoMinimoValido(this.form.endereco)) return 'Informe um endereco com rua e numero.';
+    if (!cepValido(this.form.cep)) return 'Informe um CEP valido.';
     return null;
+  }
+
+  normalizarEmail(): void {
+    this.form.email = this.form.email.trim().toLowerCase();
+  }
+
+  formatarDocumento(valor: string): void {
+    this.form.documento = formatarCpfCnpj(valor);
+  }
+
+  formatarCepCadastro(valor: string): void {
+    this.form.cep = formatarCep(valor);
   }
 
   async onLogoChange(event: Event): Promise<void> {

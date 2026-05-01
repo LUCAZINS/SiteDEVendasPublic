@@ -4,6 +4,7 @@ import { ChangeDetectorRef, Component, OnDestroy, OnInit, inject } from '@angula
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { catchError, forkJoin, of, timeout } from 'rxjs';
+import { cepValido, emailOuCpfValido, enderecoMinimoValido, formatarCep, formatarCpf, somenteDigitos } from '../utils/validacao-br';
 
 interface LojaPublica {
   id: number;
@@ -123,7 +124,7 @@ interface PedidoCliente {
 
           <label>
             <span>E-mail ou CPF</span>
-            <input type="text" [(ngModel)]="clienteEmail" placeholder="voce@email.com ou 000.000.000-00" />
+            <input type="text" [(ngModel)]="clienteEmail" (ngModelChange)="onEmailOuCpfChange($event)" placeholder="voce@email.com ou 000.000.000-00" />
           </label>
 
           <label>
@@ -226,7 +227,7 @@ interface PedidoCliente {
           </div>
 
           <p *ngIf="modoAtendimento === 'Delivery' && !enderecoEntregaCompletoValido()">
-            Preencha CEP, cidade, bairro, endereco e numero.
+            Preencha CEP valido, cidade, bairro, endereco e numero.
           </p>
 
           <div class="delivery-fee-info" *ngIf="modoAtendimento === 'Delivery'">
@@ -749,6 +750,11 @@ export class ClienteCardapioComponent implements OnInit, OnDestroy {
       return;
     }
 
+    if (!emailOuCpfValido(this.clienteEmail)) {
+      this.mensagemLoginCliente = 'Informe um e-mail ou CPF valido.';
+      return;
+    }
+
     this.loginClienteCarregando = true;
     this.mensagemLoginCliente = '';
 
@@ -911,7 +917,7 @@ export class ClienteCardapioComponent implements OnInit, OnDestroy {
     }
 
     if (this.modoAtendimento === 'Delivery' && !this.enderecoEntregaCompletoValido()) {
-      this.mensagemPedido = 'Preencha CEP, cidade, bairro, endereco e numero.';
+      this.mensagemPedido = 'Preencha CEP valido, cidade, bairro, endereco e numero.';
       return;
     }
 
@@ -1144,13 +1150,13 @@ export class ClienteCardapioComponent implements OnInit, OnDestroy {
   }
 
   onCepChange(valor: string): void {
-    const apenasDigitos = (valor || '').replace(/\D/g, '').slice(0, 8);
-    if (apenasDigitos.length <= 5) {
-      this.enderecoEntregaForm.cep = apenasDigitos;
-      return;
-    }
+    this.enderecoEntregaForm.cep = formatarCep(valor);
+  }
 
-    this.enderecoEntregaForm.cep = `${apenasDigitos.slice(0, 5)}-${apenasDigitos.slice(5)}`;
+  onEmailOuCpfChange(valor: string): void {
+    const texto = valor || '';
+    const pareceDocumento = somenteDigitos(texto).length > 0 && /^[\d.\-\s]*$/.test(texto);
+    this.clienteEmail = pareceDocumento ? formatarCpf(texto) : texto.trim().toLowerCase();
   }
 
   enderecoEntregaCompletoValido(): boolean {
@@ -1159,10 +1165,10 @@ export class ClienteCardapioComponent implements OnInit, OnDestroy {
     }
 
     return Boolean(
-      this.enderecoEntregaForm.cep.trim()
+      cepValido(this.enderecoEntregaForm.cep)
       && this.enderecoEntregaForm.cidade.trim()
       && this.enderecoEntregaForm.bairro.trim()
-      && this.enderecoEntregaForm.rua.trim()
+      && enderecoMinimoValido(`${this.enderecoEntregaForm.rua} ${this.enderecoEntregaForm.numero}`)
       && this.enderecoEntregaForm.numero.trim()
     );
   }

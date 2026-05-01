@@ -6,6 +6,7 @@ import { EstabelecimentoService } from '../services/estabelecimento.service';
 import { ConfiguracaoLoja, HorarioFuncionamento } from '../models';
 import { Subject } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
+import { cepValido, cpfOuCnpjValido, enderecoMinimoValido, formatarCep, formatarCpfCnpj } from '../utils/validacao-br';
 
 interface EnderecoForm {
   cep: string;
@@ -46,7 +47,7 @@ interface EnderecoForm {
             </div>
             <div class="form-group">
               <label>CNPJ ou CPF da Loja</label>
-              <input type="text" [(ngModel)]="config.documento" placeholder="00.000.000/0000-00 ou 000.000.000-00" />
+              <input type="text" [(ngModel)]="config.documento" (ngModelChange)="formatarDocumentoLoja($event)" maxlength="18" placeholder="00.000.000/0000-00 ou 000.000.000-00" />
             </div>
           </div>
 
@@ -80,7 +81,7 @@ interface EnderecoForm {
           <div class="endereco-grid">
             <div class="form-group cep-field">
               <label>CEP</label>
-              <input type="text" [(ngModel)]="enderecoForm.cep" (ngModelChange)="atualizarEnderecoConfig()" placeholder="00000-000" />
+              <input type="text" [(ngModel)]="enderecoForm.cep" (ngModelChange)="formatarCepEndereco($event)" maxlength="9" inputmode="numeric" placeholder="00000-000" />
             </div>
 
             <div class="form-group street-field">
@@ -294,6 +295,12 @@ export class ConfiguracoesComponent implements OnInit, OnDestroy {
 
   async salvarConfiguracao(): Promise<void> {
     if (!this.config) return;
+    const mensagemValidacao = this.validarConfiguracao();
+    if (mensagemValidacao) {
+      this.ui.mostrarToast(mensagemValidacao, 'erro');
+      return;
+    }
+
     try {
       this.atualizarEnderecoConfig();
       await this.estabelecimento.salvarConfiguracao(this.config);
@@ -318,6 +325,16 @@ export class ConfiguracoesComponent implements OnInit, OnDestroy {
       .filter(Boolean);
 
     this.config.endereco = partes.join(', ');
+  }
+
+  formatarDocumentoLoja(valor: string): void {
+    if (!this.config) return;
+    this.config.documento = formatarCpfCnpj(valor);
+  }
+
+  formatarCepEndereco(valor: string): void {
+    this.enderecoForm.cep = formatarCep(valor);
+    this.atualizarEnderecoConfig();
   }
 
   async selecionarImagem(event: Event, tipo: 'logo' | 'banner'): Promise<void> {
@@ -352,6 +369,30 @@ export class ConfiguracoesComponent implements OnInit, OnDestroy {
       reader.onerror = () => reject('Falha ao ler imagem');
       reader.readAsDataURL(arquivo);
     });
+  }
+
+  private validarConfiguracao(): string | null {
+    if (!this.config) return null;
+    if (this.config.documento?.trim() && !cpfOuCnpjValido(this.config.documento)) {
+      return 'Informe um CNPJ ou CPF valido para a loja.';
+    }
+
+    const temEndereco = [
+      this.enderecoForm.cep,
+      this.enderecoForm.rua,
+      this.enderecoForm.numero,
+      this.enderecoForm.bairro,
+      this.enderecoForm.cidade
+    ].some(valor => valor.trim());
+
+    if (!temEndereco) return null;
+    if (!cepValido(this.enderecoForm.cep)) return 'Informe um CEP valido.';
+    if (!enderecoMinimoValido(`${this.enderecoForm.rua} ${this.enderecoForm.numero}`)) {
+      return 'Informe rua e numero do endereco.';
+    }
+    if (!this.enderecoForm.bairro.trim()) return 'Informe o bairro.';
+    if (!this.enderecoForm.cidade.trim()) return 'Informe a cidade.';
+    return null;
   }
 
   private criarEnderecoVazio(): EnderecoForm {

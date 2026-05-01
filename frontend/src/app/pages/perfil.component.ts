@@ -6,6 +6,7 @@ import { takeUntil } from 'rxjs/operators';
 import { EstabelecimentoService } from '../services/estabelecimento.service';
 import { UiService } from '../services/ui.service';
 import { LoginResponse } from '../models';
+import { emailValido } from '../utils/validacao-br';
 
 @Component({
   selector: 'app-perfil',
@@ -29,7 +30,7 @@ import { LoginResponse } from '../models';
 
           <div class="form-group">
             <label>E-mail</label>
-            <input type="email" [(ngModel)]="form.email" />
+            <input type="email" [(ngModel)]="form.email" (blur)="normalizarEmail()" />
           </div>
 
           <div class="form-group">
@@ -112,12 +113,21 @@ export class PerfilComponent implements OnInit, OnDestroy {
       return;
     }
 
+    if (!emailValido(this.form.email)) {
+      this.ui.mostrarToast('Informe um e-mail valido.', 'erro');
+      return;
+    }
+
     this.estabelecimento.atualizarSessao({
       nome: this.form.nome || this.sessao.nome,
       email: this.form.email || this.sessao.email
     });
 
     this.ui.mostrarToast('Perfil atualizado com sucesso!', 'sucesso');
+  }
+
+  normalizarEmail(): void {
+    this.form.email = this.form.email.trim().toLowerCase();
   }
 
   editarPerfil(item: { nome: string; descricao: string }): void {

@@ -60,165 +60,326 @@ import { takeUntil } from 'rxjs/operators';
 
       <!-- Modal para adicionar/editar produto -->
       <div *ngIf="mostrarModalProduto" class="modal-overlay" tabindex="0" (click)="fecharModalProduto()" (keydown.escape)="fecharModalProduto()">
-        <div class="modal-card card" (click)="$event.stopPropagation()">
+        <div class="modal-card card modal-produto" (click)="$event.stopPropagation()">
           <div class="modal-topbar">
             <div>
               <p class="eyebrow">{{ modoEdicao ? 'Editar produto' : 'Novo produto' }}</p>
               <h2>{{ modoEdicao ? 'Atualizar produto' : 'Adicionar produto' }}</h2>
-              <p>Configure os detalhes do produto para o catálogo.</p>
+              <p>Configure todos os detalhes do produto para o catálogo.</p>
             </div>
             <button class="close-btn" type="button" (click)="fecharModalProduto()">✕</button>
           </div>
 
+          <!-- Abas de navegação -->
+          <div class="modal-tabs">
+            <button 
+              class="tab-button" 
+              [class.active]="abaAtivaProduto === 'basico'"
+              (click)="irParaAba('basico')"
+            >
+              <span class="tab-icon">ℹ️</span>
+              <span class="tab-label">Básico</span>
+            </button>
+            <button 
+              class="tab-button" 
+              [class.active]="abaAtivaProduto === 'estoque'"
+              (click)="irParaAba('estoque')"
+            >
+              <span class="tab-icon">📦</span>
+              <span class="tab-label">Estoque</span>
+            </button>
+            <button 
+              class="tab-button" 
+              [class.active]="abaAtivaProduto === 'tamanhos'"
+              (click)="irParaAba('tamanhos')"
+            >
+              <span class="tab-icon">📏</span>
+              <span class="tab-label">Tamanhos</span>
+            </button>
+            <button 
+              class="tab-button" 
+              [class.active]="abaAtivaProduto === 'imagem'"
+              (click)="irParaAba('imagem')"
+            >
+              <span class="tab-icon">🖼️</span>
+              <span class="tab-label">Imagem</span>
+            </button>
+          </div>
+
           <div class="modal-body">
-            <label class="field">
-              <span>Nome do produto</span>
-              <input type="text" [(ngModel)]="nomeProduto" placeholder="Ex.: X-Burger" />
-            </label>
-
-            <label class="field">
-              <span>Descrição</span>
-              <textarea [(ngModel)]="descricaoProduto" placeholder="Descrição do produto"></textarea>
-              <div class="form-error" *ngIf="mostrarModalProduto && !descricaoProduto.trim()">
-                Campo descrição vazio.
-              </div>
-            </label>
-
-            <label class="field">
-              <span>Categoria</span>
-              <select [(ngModel)]="categoriaProduto">
-                <option value="">Selecione uma categoria</option>
-                <option *ngFor="let cat of categorias" [value]="cat.nome">{{ cat.nome }}</option>
-              </select>
-              <div class="form-error" *ngIf="mostrarModalProduto && !categoriaProduto">
-                Campo categoria vazio.
-              </div>
-            </label>
-
-            <div class="field-group">
+            <!-- Aba: Básico -->
+            <div *ngIf="abaAtivaProduto === 'basico'" class="tab-content">
               <label class="field">
-                <span>Preço de custo</span>
-                <input type="number" step="0.01" [(ngModel)]="precoCustoProduto" placeholder="0.00" />
+                <span>Nome do produto</span>
+                <input 
+                  type="text" 
+                  [(ngModel)]="nomeProduto" 
+                  (change)="validarNome()"
+                  placeholder="Ex.: X-Burger" 
+                  class="input-field"
+                />
+                <div class="form-error" *ngIf="errosValidacao.nome">{{ errosValidacao.nome }}</div>
+                <small class="field-hint">Identifique claramente o produto</small>
               </label>
+
               <label class="field">
-                <span>Preço de venda</span>
-                <input type="number" step="0.01" [(ngModel)]="precoVendaProduto" placeholder="0.00" />
+                <span>Descrição</span>
+                <textarea 
+                  [(ngModel)]="descricaoProduto" 
+                  (change)="validarDescricao()"
+                  placeholder="Descreva os ingredientes, sabor e características do produto..."
+                  class="textarea-field"
+                  rows="4"
+                ></textarea>
+                <div class="form-error" *ngIf="errosValidacao.descricao">{{ errosValidacao.descricao }}</div>
+                <small class="field-hint">Mínimo 10 caracteres para uma boa descrição</small>
+              </label>
+
+              <label class="field">
+                <span>Categoria</span>
+                <select 
+                  [(ngModel)]="categoriaProduto" 
+                  (change)="validarCategoria()"
+                  class="select-field"
+                >
+                  <option value="">Selecione uma categoria</option>
+                  <option *ngFor="let cat of categorias" [value]="cat.nome">{{ cat.nome }}</option>
+                </select>
+                <div class="form-error" *ngIf="errosValidacao.categoria">{{ errosValidacao.categoria }}</div>
+              </label>
+
+              <label class="field">
+                <span>Status do produto</span>
+                <div class="status-radio-group">
+                  <label class="radio-option">
+                    <input 
+                      type="radio" 
+                      [value]="'Ativo'" 
+                      [(ngModel)]="statusProduto"
+                      name="status"
+                    />
+                    <span>✓ Ativo</span>
+                  </label>
+                  <label class="radio-option">
+                    <input 
+                      type="radio" 
+                      [value]="'Desativado'" 
+                      [(ngModel)]="statusProduto"
+                      name="status"
+                    />
+                    <span>✕ Desativado</span>
+                  </label>
+                </div>
               </label>
             </div>
 
-            <div class="field-group">
+            <!-- Aba: Estoque -->
+            <div *ngIf="abaAtivaProduto === 'estoque'" class="tab-content">
+              <div class="field-group-2cols">
+                <label class="field">
+                  <span>Preço de custo</span>
+                  <div class="price-input-wrapper">
+                    <span class="currency">R$</span>
+                    <input 
+                      type="number" 
+                      min="0" 
+                      step="0.01" 
+                      [(ngModel)]="precoCustoProduto" 
+                      (change)="validarPrecos()"
+                      placeholder="0.00" 
+                      class="input-field"
+                    />
+                  </div>
+                  <div class="form-error" *ngIf="errosValidacao.precoDeCusto">{{ errosValidacao.precoDeCusto }}</div>
+                  <small class="field-hint">Quanto você paga por {{ unidadeSelecionada.nome.toLowerCase() }}</small>
+                </label>
+                <label class="field">
+                  <span>Preço de venda</span>
+                  <div class="price-input-wrapper">
+                    <span class="currency">R$</span>
+                    <input 
+                      type="number" 
+                      min="0" 
+                      step="0.01" 
+                      [(ngModel)]="precoVendaProduto" 
+                      (change)="validarPrecos()"
+                      placeholder="0.00" 
+                      class="input-field"
+                    />
+                  </div>
+                  <div class="form-error" *ngIf="errosValidacao.precoDeVenda">{{ errosValidacao.precoDeVenda }}</div>
+                  <small class="field-hint">Preço mostrado no cardápio</small>
+                </label>
+              </div>
+
+              <div class="margem-lucro" *ngIf="precoCustoProduto > 0 && precoVendaProduto > 0">
+                <p>Margem de lucro: <strong>{{ ((precoVendaProduto - precoCustoProduto) / precoCustoProduto * 100).toFixed(1) }}%</strong></p>
+              </div>
+
+              <div class="field-group-2cols">
+                <label class="field">
+                  <span>{{ rotuloQuantidadeEstoque }}</span>
+                  <input 
+                    type="number" 
+                    min="0" 
+                    step="1" 
+                    [(ngModel)]="quantidadeProduto" 
+                    (change)="validarEstoque()"
+                    [placeholder]="placeholderQuantidade" 
+                    class="input-field"
+                  />
+                  <div class="form-error" *ngIf="errosValidacao.quantidade">{{ errosValidacao.quantidade }}</div>
+                  <small class="field-hint">{{ dicaQuantidade }}</small>
+                </label>
+                <label class="field">
+                  <span>Estoque mínimo</span>
+                  <input 
+                    type="number" 
+                    min="0" 
+                    step="1" 
+                    [(ngModel)]="estoqueMinimoProduto" 
+                    (change)="validarEstoque()"
+                    [placeholder]="placeholderQuantidade" 
+                    class="input-field"
+                  />
+                  <div class="form-error" *ngIf="errosValidacao.estoqueMinimo">{{ errosValidacao.estoqueMinimo }}</div>
+                  <small class="field-hint">Aviso quando o estoque chegar neste valor</small>
+                </label>
+              </div>
+
               <label class="field">
-                <span>Quantidade em estoque</span>
-                <input type="number" [(ngModel)]="quantidadeProduto" placeholder="0" />
-              </label>
-              <label class="field">
-                <span>Estoque mínimo</span>
-                <input type="number" [(ngModel)]="estoqueMinimoProduto" placeholder="0" />
+                <span>Unidade de medida</span>
+                <div class="unit-grid">
+                  <button
+                    type="button"
+                    class="unit-option"
+                    *ngFor="let unidade of unidadesMedida"
+                    [class.active]="unidadeMedidaProduto === unidade.valor"
+                    (click)="selecionarUnidadeProduto(unidade.valor)"
+                  >
+                    <strong>{{ unidade.sigla }}</strong>
+                    <span>{{ unidade.nome }}</span>
+                  </button>
+                </div>
               </label>
             </div>
 
-            <label class="field">
-              <span>Unidade de medida</span>
-              <select [(ngModel)]="unidadeMedidaProduto">
-                <option [ngValue]="0">Unidade</option>
-                <option [ngValue]="1">Quilograma</option>
-                <option [ngValue]="2">Litro</option>
-                <option [ngValue]="3">Metro</option>
-              </select>
-            </label>
-
-            <label class="field">
-              <span>Status do produto</span>
-              <select [(ngModel)]="statusProduto">
-                <option value="Ativo">Ativo</option>
-                <option value="Desativado">Desativado</option>
-              </select>
-            </label>
-
-            <div class="field tamanhos-field">
-              <div class="field-header">
-                <span>Tamanhos e consumo</span>
-                <button type="button" class="btn secondary" (click)="adicionarTamanho()">+ Adicionar tamanho</button>
-              </div>
-
-              <!-- Cabeçalho da tabela de tamanhos -->
-              <div *ngIf="tamanhosProduto.length > 0" class="tamanho-header">
-                <div class="col-nome">Nome do tamanho</div>
-                <div class="col-consumo">Qtd. consumida</div>
-                <div class="col-unidade">Unidade</div>
-                <div class="col-preco">Preço adicional</div>
-                <div class="col-acao"></div>
-              </div>
-
-              <!-- Linhas de tamanhos -->
-              <div *ngFor="let tamanho of tamanhosProduto; let i = index" class="tamanho-row">
-                <div class="tamanho-field-wrapper">
-                  <div class="col-nome">
-                    <input
-                      type="text"
-                      placeholder="Ex.: Pequeno, Médio, Grande"
-                      [(ngModel)]="tamanhosProduto[i].nome"
-                      [ngModelOptions]="{ standalone: true }"
-                    />
-                    <small class="field-hint">Identifique este tamanho</small>
-                  </div>
-                  <div class="col-consumo">
-                    <input
-                      type="number"
-                      step="0.01"
-                      placeholder="0.00"
-                      [(ngModel)]="tamanhosProduto[i].consumoQuantidade"
-                      [ngModelOptions]="{ standalone: true }"
-                    />
-                    <small class="field-hint">Quanto sai do estoque</small>
-                  </div>
-                  <div class="col-unidade">
-                    <select [(ngModel)]="tamanhosProduto[i].unidadeMedida" [ngModelOptions]="{ standalone: true }">
-                      <option [ngValue]="0">Unidade</option>
-                      <option [ngValue]="1">Quilograma</option>
-                      <option [ngValue]="2">Litro</option>
-                      <option [ngValue]="3">Metro</option>
-                    </select>
-                    <small class="field-hint">Medida de consumo</small>
-                  </div>
-                  <div class="col-preco">
-                    <input
-                      type="number"
-                      step="0.01"
-                      placeholder="0.00"
-                      [(ngModel)]="tamanhosProduto[i].precoAdional"
-                      [ngModelOptions]="{ standalone: true }"
-                    />
-                    <small class="field-hint">Valor a mais para vender</small>
-                  </div>
-                  <div class="col-acao">
-                    <button type="button" class="btn danger" (click)="removerTamanho(i)">Remover</button>
+            <!-- Aba: Tamanhos -->
+            <div *ngIf="abaAtivaProduto === 'tamanhos'" class="tab-content">
+              <div class="field tamanhos-field">
+                <div class="field-header">
+                  <span>Tamanhos e consumo</span>
+                  <div class="field-actions">
+                    <button type="button" class="btn secondary btn-sm" (click)="aplicarUnidadeNosTamanhos()">
+                      Aplicar unidade
+                    </button>
+                    <button type="button" class="btn primary btn-sm" (click)="adicionarTamanho()">
+                      + Adicionar tamanho
+                    </button>
                   </div>
                 </div>
-              </div>
 
-              <div class="helper-text" *ngIf="tamanhosProduto.length === 0">
-                <p>📌 Adicione tamanhos para controlar a quantidade consumida de cada variação.</p>
-                <p><small>Exemplo: Um produto de 500g pode ter tamanhos "Pequeno" (250g), "Médio" (500g), "Grande" (1kg)</small></p>
+                <!-- Cabeçalho da tabela de tamanhos -->
+                <div *ngIf="tamanhosProduto.length > 0" class="tamanho-header">
+                  <div class="col-nome">Nome do tamanho</div>
+                  <div class="col-consumo">Qtd. consumida</div>
+                  <div class="col-unidade">Unidade</div>
+                  <div class="col-preco">Preço adicional</div>
+                  <div class="col-acao"></div>
+                </div>
+
+                <!-- Linhas de tamanhos -->
+                <div *ngFor="let tamanho of tamanhosProduto; let i = index" class="tamanho-row">
+                  <div class="tamanho-field-wrapper">
+                    <div class="col-nome">
+                      <input
+                        type="text"
+                        placeholder="Ex.: Pequeno, Médio, Grande"
+                        [(ngModel)]="tamanhosProduto[i].nome"
+                        [ngModelOptions]="{ standalone: true }"
+                        class="input-field"
+                      />
+                      <small class="field-hint">Identifique este tamanho</small>
+                    </div>
+                    <div class="col-consumo">
+                      <input
+                        type="number"
+                        step="0.01"
+                        placeholder="0.00"
+                        [(ngModel)]="tamanhosProduto[i].consumoQuantidade"
+                        [ngModelOptions]="{ standalone: true }"
+                        class="input-field"
+                      />
+                      <small class="field-hint">Quanto sai do estoque</small>
+                    </div>
+                    <div class="col-unidade">
+                      <select [(ngModel)]="tamanhosProduto[i].unidadeMedida" [ngModelOptions]="{ standalone: true }" class="select-field">
+                        <option *ngFor="let unidade of unidadesMedida" [ngValue]="unidade.valor">{{ unidade.sigla }}</option>
+                      </select>
+                      <small class="field-hint">Medida</small>
+                    </div>
+                    <div class="col-preco">
+                      <div class="price-input-wrapper">
+                        <span class="currency">R$</span>
+                        <input
+                          type="number"
+                          step="0.01"
+                          placeholder="0.00"
+                          [(ngModel)]="tamanhosProduto[i].precoAdional"
+                          [ngModelOptions]="{ standalone: true }"
+                          class="input-field"
+                        />
+                      </div>
+                      <small class="field-hint">Valor a mais</small>
+                    </div>
+                    <div class="col-acao">
+                      <button type="button" class="btn danger btn-sm" (click)="removerTamanho(i)">✕</button>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="helper-text" *ngIf="tamanhosProduto.length === 0">
+                  <p>📌 Adicione tamanhos para controlar a quantidade consumida de cada variação.</p>
+                  <p><small>Exemplo: Um produto de 500g pode ter tamanhos "Pequeno" (250g), "Médio" (500g), "Grande" (1kg)</small></p>
+                </div>
               </div>
             </div>
 
-            <label class="field upload-field">
-              <span>Imagem do produto</span>
-              <input type="file" accept="image/*" (change)="onImagemProdutoSelecionada($event)" />
-            </label>
+            <!-- Aba: Imagem -->
+            <div *ngIf="abaAtivaProduto === 'imagem'" class="tab-content">
+              <label class="field upload-field">
+                <span>Imagem do produto</span>
+                <input 
+                  type="file" 
+                  accept="image/*" 
+                  (change)="onImagemProdutoSelecionada($event)" 
+                  class="file-input"
+                />
+                <div class="upload-hint">
+                  <p>💡 Clique para selecionar uma imagem</p>
+                  <small>Recomendamos imagens de no mínimo 400x400px</small>
+                </div>
+              </label>
 
-            <div class="preview-box" *ngIf="previewImagemProduto || produtoEditando?.imagem">
-              <img [src]="previewImagemProduto || produtoEditando?.imagem || ''" alt="Pré-visualização do produto" />
+              <div class="preview-box" *ngIf="previewImagemProduto || produtoEditando?.imagem">
+                <img [src]="previewImagemProduto || produtoEditando?.imagem || ''" alt="Pré-visualização do produto" />
+              </div>
             </div>
 
-            <div class="form-error" *ngIf="erroProduto">{{ erroProduto }}</div>
+            <div class="form-error global-error" *ngIf="erroProduto">
+              <span>⚠️</span> {{ erroProduto }}
+            </div>
           </div>
 
           <div class="modal-footer">
             <button type="button" class="btn secondary" (click)="fecharModalProduto()">Cancelar</button>
-            <button type="button" class="btn primary" [disabled]="salvandoProduto" (click)="salvarProduto()">
-              {{ salvandoProduto ? 'Salvando...' : (modoEdicao ? 'Salvar alterações' : 'Salvar produto') }}
+            <button 
+              type="button" 
+              class="btn primary" 
+              [disabled]="salvandoProduto || !formularioValido" 
+              (click)="salvarProduto()"
+            >
+              {{ salvandoProduto ? '⏳ Salvando...' : (modoEdicao ? '💾 Salvar alterações' : '✓ Criar produto') }}
             </button>
           </div>
         </div>
@@ -285,6 +446,16 @@ export class ProdutosComponent implements OnInit, OnDestroy {
   categoriaFiltro = '';
   apenasAtivos = false;
   private estabelecimentoId = 0;
+  readonly unidadesMedida = [
+    { valor: 0, nome: 'Unidade', sigla: 'un', dica: 'Use para itens contados: lata, garrafa, salgado, combo.' },
+    { valor: 1, nome: 'Gramas', sigla: 'g', dica: 'Use para estoque fracionado por peso. Ex.: 1000g.' },
+    { valor: 2, nome: 'Quilos', sigla: 'kg', dica: 'Use quando o estoque ja e controlado em quilos inteiros.' },
+    { valor: 3, nome: 'Mililitros', sigla: 'ml', dica: 'Use para bebidas, caldas e insumos liquidos. Ex.: 2000ml.' },
+    { valor: 4, nome: 'Litros', sigla: 'L', dica: 'Use quando o estoque ja e controlado em litros inteiros.' },
+    { valor: 5, nome: 'Porcao', sigla: 'porc.', dica: 'Use para porcoes prontas ou preparos separados.' },
+    { valor: 6, nome: 'Caixa', sigla: 'cx', dica: 'Use quando o estoque baixa por caixa.' },
+    { valor: 7, nome: 'Pacote', sigla: 'pct', dica: 'Use quando o estoque baixa por pacote.' }
+  ];
 
   // Modal produto
   mostrarModalProduto = false;
@@ -314,6 +485,18 @@ export class ProdutosComponent implements OnInit, OnDestroy {
   // Modal de confirmação categoria duplicada
   mostrarModalConfirmacaoCategoria = false;
   categoriaDuplicada: Categoria | null = null;
+
+  // Controle de abas e validação do formulário
+  abaAtivaProduto: 'basico' | 'estoque' | 'tamanhos' | 'imagem' = 'basico';
+  errosValidacao = {
+    nome: '',
+    descricao: '',
+    categoria: '',
+    precoDeCusto: '',
+    precoDeVenda: '',
+    quantidade: '',
+    estoqueMinimo: ''
+  };
 
   ngOnInit(): void {
     this.produtosService.getProdutos$().pipe(takeUntil(this.destroy$)).subscribe(p => {
@@ -365,6 +548,37 @@ export class ProdutosComponent implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     this.destroy$.next();
     this.destroy$.complete();
+  }
+
+  get unidadeSelecionada(): { valor: number; nome: string; sigla: string; dica: string } {
+    return this.unidadesMedida.find(unidade => unidade.valor === Number(this.unidadeMedidaProduto)) ?? this.unidadesMedida[0];
+  }
+
+  get rotuloQuantidadeEstoque(): string {
+    return `Quantidade em estoque (${this.unidadeSelecionada.sigla})`;
+  }
+
+  get rotuloEstoqueMinimo(): string {
+    return `Estoque minimo (${this.unidadeSelecionada.sigla})`;
+  }
+
+  get placeholderQuantidade(): string {
+    const exemplos: Record<number, string> = {
+      0: 'Ex.: 12',
+      1: 'Ex.: 1000',
+      2: 'Ex.: 5',
+      3: 'Ex.: 2000',
+      4: 'Ex.: 2',
+      5: 'Ex.: 20',
+      6: 'Ex.: 3',
+      7: 'Ex.: 10'
+    };
+
+    return exemplos[this.unidadeSelecionada.valor] ?? '0';
+  }
+
+  get dicaQuantidade(): string {
+    return this.unidadeSelecionada.dica;
   }
 
   filtrar(): void {
@@ -501,12 +715,23 @@ export class ProdutosComponent implements OnInit, OnDestroy {
     }
   }
 
+  selecionarUnidadeProduto(unidade: number): void {
+    this.unidadeMedidaProduto = unidade;
+  }
+
+  aplicarUnidadeNosTamanhos(): void {
+    this.tamanhosProduto = this.tamanhosProduto.map(tamanho => ({
+      ...tamanho,
+      unidadeMedida: this.unidadeMedidaProduto
+    }));
+  }
+
   private criarTamanhoVazio(): TamanhoProduto {
     return {
       id: 0,
       nome: '',
       consumoQuantidade: 0,
-      unidadeMedida: 0,
+      unidadeMedida: this.unidadeMedidaProduto,
       precoAdional: 0
     };
   }
@@ -521,6 +746,101 @@ export class ProdutosComponent implements OnInit, OnDestroy {
     }));
 
     return lista.length > 0 ? lista : [this.criarTamanhoVazio()];
+  }
+
+  private tamanhosValidos(): TamanhoProduto[] {
+    return this.tamanhosProduto
+      .map(tamanho => ({
+        ...tamanho,
+        nome: String(tamanho.nome ?? '').trim(),
+        consumoQuantidade: Number(tamanho.consumoQuantidade ?? 0),
+        unidadeMedida: Number(tamanho.unidadeMedida ?? this.unidadeMedidaProduto),
+        precoAdional: Number(tamanho.precoAdional ?? 0)
+      }))
+      .filter(tamanho => tamanho.nome.length > 0);
+  }
+
+  private validarTamanhosProduto(): string | null {
+    for (const tamanho of this.tamanhosValidos()) {
+      if (tamanho.consumoQuantidade <= 0) {
+        return `Informe a quantidade consumida do tamanho "${tamanho.nome}".`;
+      }
+
+      if (tamanho.precoAdional < 0) {
+        return `Preco adicional do tamanho "${tamanho.nome}" nao pode ser negativo.`;
+      }
+    }
+
+    return null;
+  }
+
+  // Validação em tempo real
+  validarNome(): void {
+    if (!this.nomeProduto.trim()) {
+      this.errosValidacao.nome = 'Nome do produto é obrigatório';
+    } else if (this.nomeProduto.length < 3) {
+      this.errosValidacao.nome = 'Nome deve ter pelo menos 3 caracteres';
+    } else {
+      this.errosValidacao.nome = '';
+    }
+  }
+
+  validarDescricao(): void {
+    if (!this.descricaoProduto.trim()) {
+      this.errosValidacao.descricao = 'Descrição é obrigatória';
+    } else if (this.descricaoProduto.length < 10) {
+      this.errosValidacao.descricao = 'Descrição deve ter pelo menos 10 caracteres';
+    } else {
+      this.errosValidacao.descricao = '';
+    }
+  }
+
+  validarCategoria(): void {
+    this.errosValidacao.categoria = !this.categoriaProduto ? 'Selecione uma categoria' : '';
+  }
+
+  validarPrecos(): void {
+    if (this.precoCustoProduto <= 0) {
+      this.errosValidacao.precoDeCusto = 'Preço de custo deve ser maior que zero';
+    } else {
+      this.errosValidacao.precoDeCusto = '';
+    }
+
+    if (this.precoVendaProduto <= 0) {
+      this.errosValidacao.precoDeVenda = 'Preço de venda deve ser maior que zero';
+    } else if (this.precoVendaProduto < this.precoCustoProduto) {
+      this.errosValidacao.precoDeVenda = 'Preço de venda não pode ser menor que o custo';
+    } else {
+      this.errosValidacao.precoDeVenda = '';
+    }
+  }
+
+  validarEstoque(): void {
+    if (this.quantidadeProduto < 0) {
+      this.errosValidacao.quantidade = 'Quantidade não pode ser negativa';
+    } else {
+      this.errosValidacao.quantidade = '';
+    }
+
+    if (this.estoqueMinimoProduto < 0) {
+      this.errosValidacao.estoqueMinimo = 'Estoque mínimo não pode ser negativo';
+    } else {
+      this.errosValidacao.estoqueMinimo = '';
+    }
+  }
+
+  get formularioValido(): boolean {
+    this.validarNome();
+    this.validarDescricao();
+    this.validarCategoria();
+    this.validarPrecos();
+    this.validarEstoque();
+    
+    return Object.values(this.errosValidacao).every(erro => erro === '') && this.validarTamanhosProduto() === null;
+  }
+
+  irParaAba(aba: 'basico' | 'estoque' | 'tamanhos' | 'imagem'): void {
+    this.abaAtivaProduto = aba;
   }
 
   async salvarProduto(): Promise<void> {
@@ -544,6 +864,17 @@ export class ProdutosComponent implements OnInit, OnDestroy {
 
     if (this.quantidadeProduto < 0) {
       this.erroProduto = 'Quantidade não pode ser negativa.';
+      return;
+    }
+
+    if (this.estoqueMinimoProduto < 0) {
+      this.erroProduto = 'Estoque minimo nao pode ser negativo.';
+      return;
+    }
+
+    const erroTamanho = this.validarTamanhosProduto();
+    if (erroTamanho) {
+      this.erroProduto = erroTamanho;
       return;
     }
 
@@ -572,6 +903,7 @@ export class ProdutosComponent implements OnInit, OnDestroy {
   private async executarSalvamentoProduto(eraEdicao: boolean): Promise<void> {
     this.salvandoProduto = true;
     try {
+      const tamanhos = this.tamanhosValidos();
       if (eraEdicao && this.produtoEditando) {
         await this.produtosService.atualizarProduto({
           id: this.produtoEditando.id,
@@ -585,7 +917,7 @@ export class ProdutosComponent implements OnInit, OnDestroy {
           estoqueMinimo: this.estoqueMinimoProduto,
           unidadeMedida: this.unidadeMedidaProduto,
           status: this.statusProduto,
-          tamanhos: this.tamanhosProduto,
+          tamanhos,
           imagem: this.imagemProduto
         });
       } else {
@@ -600,7 +932,7 @@ export class ProdutosComponent implements OnInit, OnDestroy {
           estoqueMinimo: this.estoqueMinimoProduto,
           unidadeMedida: this.unidadeMedidaProduto,
           status: this.statusProduto,
-          tamanhos: this.tamanhosProduto,
+          tamanhos,
           imagem: this.imagemProduto
         });
       }

@@ -6,6 +6,7 @@ import { firstValueFrom } from 'rxjs';
 import { AuthService } from '../services/auth.service';
 import { NotasFiscaisService } from '../services/notas-fiscais.service';
 import { NotaFiscalManual, PedidoFiscalResumo, StatusNotaFiscalManual } from '../models';
+import { cnpjValido, cpfValido, formatarCnpj, formatarCpf } from '../utils/validacao-br';
 
 interface MovimentoFinanceiro {
   id: number;
@@ -338,12 +339,12 @@ export class PagamentosComponent {}
             <div class="form-grid">
               <label>
                 CPF
-                <input type="text" [(ngModel)]="form.clienteCpf" name="clienteCpf" />
+                <input type="text" [(ngModel)]="form.clienteCpf" (ngModelChange)="formatarCpfCliente($event)" name="clienteCpf" maxlength="14" />
               </label>
 
               <label>
                 CNPJ
-                <input type="text" [(ngModel)]="form.clienteCnpj" name="clienteCnpj" />
+                <input type="text" [(ngModel)]="form.clienteCnpj" (ngModelChange)="formatarCnpjCliente($event)" name="clienteCnpj" maxlength="18" />
               </label>
             </div>
 
@@ -498,6 +499,12 @@ export class NotasFiscaisComponent implements OnInit {
       return;
     }
 
+    const erroDocumento = this.validarDocumentosCliente();
+    if (erroDocumento) {
+      this.erro = erroDocumento;
+      return;
+    }
+
     this.salvando = true;
     try {
       const payload = {
@@ -560,8 +567,28 @@ export class NotasFiscaisComponent implements OnInit {
     return this.notasService.urlArquivoNota(nota.id, this.estabelecimentoId);
   }
 
+  formatarCpfCliente(valor: string): void {
+    this.form.clienteCpf = formatarCpf(valor);
+  }
+
+  formatarCnpjCliente(valor: string): void {
+    this.form.clienteCnpj = formatarCnpj(valor);
+  }
+
   private async carregarHistoricoPedido(pedidoId: number): Promise<void> {
     this.historicoPedido = await this.notasService.getHistoricoPorPedido(pedidoId, this.estabelecimentoId);
+  }
+
+  private validarDocumentosCliente(): string | null {
+    if (this.form.clienteCpf.trim() && !cpfValido(this.form.clienteCpf)) {
+      return 'Informe um CPF valido para o cliente.';
+    }
+
+    if (this.form.clienteCnpj.trim() && !cnpjValido(this.form.clienteCnpj)) {
+      return 'Informe um CNPJ valido para o cliente.';
+    }
+
+    return null;
   }
 
   private preencherForm(nota: NotaFiscalManual | null): void {
