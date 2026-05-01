@@ -24,7 +24,7 @@ export interface SalvarNotaFiscalManualPayload {
 })
 export class NotasFiscaisService {
   private readonly http = inject(HttpClient);
-  private readonly apiBase = 'http://localhost:5294/api/NotaFiscalManual';
+  private readonly apiBase = '/api/NotaFiscalManual';
 
   getPedidos(estabelecimentoId: number): Promise<PedidoFiscalResumo[]> {
     return firstValueFrom(

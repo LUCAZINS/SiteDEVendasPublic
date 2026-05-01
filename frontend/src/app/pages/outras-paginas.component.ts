@@ -90,7 +90,7 @@ interface MovimentoFinanceiro {
 export class FinanceiroComponent implements OnInit {
   private readonly http = inject(HttpClient);
   private readonly auth = inject(AuthService);
-  private readonly apiBase = 'http://localhost:5294/api';
+  private readonly apiBase = '/api';
 
   receitaMes = 0;
   despesasMes = 0;

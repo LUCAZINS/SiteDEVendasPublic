@@ -1,0 +1,11 @@
+**/bin
+**/obj
+**/.angular
+**/node_modules
+**/dist
+**/.vs
+**/.vscode
+tmp-build-check
+uploads
+*.user
+*.suo

@@ -13,7 +13,7 @@ export class AuthService {
   private readonly router = inject(Router);
   private readonly ui = inject(UiService);
 
-  private readonly apiBase = 'http://localhost:5294/api';
+  private readonly apiBase = '/api';
   private readonly requestTimeoutMs = 10000;
   private sessao$ = new BehaviorSubject<LoginResponse | null>(null);
   private token$ = new BehaviorSubject<string | null>(null);

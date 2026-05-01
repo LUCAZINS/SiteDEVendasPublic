@@ -513,7 +513,7 @@ export class ClienteCardapioComponent implements OnInit, OnDestroy {
   private readonly http = inject(HttpClient);
   private readonly route = inject(ActivatedRoute);
   private readonly cdr = inject(ChangeDetectorRef);
-  private readonly apiBase = 'http://localhost:5294/api';
+  private readonly apiBase = '/api';
   private readonly requestTimeoutMs = 5000;
   private readonly intervaloCarrosselMs = 3500;
   private readonly intervaloAtualizacaoPedidosMs = 3000;

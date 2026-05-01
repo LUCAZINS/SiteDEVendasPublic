@@ -8,7 +8,7 @@ import { Pedido, StatusPedido } from '../models';
 })
 export class PedidosService {
   private readonly http = inject(HttpClient);
-  private readonly apiBase = 'http://localhost:5294/api';
+  private readonly apiBase = '/api';
 
   private pedidos$ = new BehaviorSubject<Pedido[]>([]);
   private pedidoSelecionado$ = new BehaviorSubject<Pedido | null>(null);

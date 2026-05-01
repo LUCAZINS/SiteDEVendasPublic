@@ -8,7 +8,7 @@ import { Produto, Categoria, Cliente, DashboardMetricas, VendasPorPeriodo, Produ
 })
 export class ProdutosService {
   private readonly http = inject(HttpClient);
-  private readonly apiBase = 'http://localhost:5294/api';
+  private readonly apiBase = '/api';
   private produtos$ = new BehaviorSubject<Produto[]>([]);
 
   constructor() {
@@ -209,7 +209,7 @@ export class ProdutosService {
 })
 export class CategoriasService {
   private readonly http = inject(HttpClient);
-  private readonly apiBase = 'http://localhost:5294/api';
+  private readonly apiBase = '/api';
   private categorias$ = new BehaviorSubject<Categoria[]>([]);
   private carregandoCategorias$ = new BehaviorSubject<boolean>(false);
 
@@ -296,7 +296,7 @@ export class CategoriasService {
 })
 export class ClientesService {
   private readonly http = inject(HttpClient);
-  private readonly apiBase = 'http://localhost:5294/api';
+  private readonly apiBase = '/api';
   private clientes$ = new BehaviorSubject<Cliente[]>([]);
 
   constructor() {
@@ -355,7 +355,7 @@ export class ClientesService {
 })
 export class DashboardService {
   private readonly http = inject(HttpClient);
-  private readonly apiBase = 'http://localhost:5294/api';
+  private readonly apiBase = '/api';
   private metricas$ = new BehaviorSubject<DashboardMetricas | null>(null);
   private vendasPorPeriodo$ = new BehaviorSubject<VendasPorPeriodo[]>([]);
   private produtosMaisVendidos$ = new BehaviorSubject<ProdutoMaisVendido[]>([]);

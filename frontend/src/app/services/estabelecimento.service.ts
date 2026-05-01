@@ -11,7 +11,7 @@ export class EstabelecimentoService {
   private readonly http = inject(HttpClient);
   private readonly ui = inject(UiService);
 
-  private readonly apiBase = 'http://localhost:5294/api';
+  private readonly apiBase = '/api';
   private sessao$ = new BehaviorSubject<LoginResponse | null>(null);
   private estabelecimento$ = new BehaviorSubject<Estabelecimento | null>(null);
   private config$ = new BehaviorSubject<ConfiguracaoLoja | null>(null);

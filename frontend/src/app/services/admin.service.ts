@@ -11,7 +11,7 @@ export class AdminService {
   private readonly http = inject(HttpClient);
   private readonly ui = inject(UiService);
 
-  private readonly apiBase = 'http://localhost:5294/api';
+  private readonly apiBase = '/api';
   private dashboard$ = new BehaviorSubject<AdminDashboard | null>(null);
   private estabelecimentos$ = new BehaviorSubject<EstabelecimentoAdmin[]>([]);
 
