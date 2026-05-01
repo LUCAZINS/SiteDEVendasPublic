@@ -103,6 +103,9 @@ namespace BackEndSite1.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("BannerUrl")
+                        .HasColumnType("text");
+
                     b.Property<bool>("ConfiguracaoInicialConcluida")
                         .HasColumnType("boolean");
 
@@ -111,6 +114,9 @@ namespace BackEndSite1.Migrations
 
                     b.Property<string>("CorTema")
                         .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Documento")
                         .HasColumnType("text");
 
                     b.Property<string>("Email")
@@ -137,6 +143,9 @@ namespace BackEndSite1.Migrations
                         .HasColumnType("text");
 
                     b.Property<string>("ImagemUrl")
+                        .HasColumnType("text");
+
+                    b.Property<string>("LogoUrl")
                         .HasColumnType("text");
 
                     b.Property<string>("Nome")
