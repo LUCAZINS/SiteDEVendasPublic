@@ -1,8 +1,8 @@
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS frontend-build
+FROM node:20-alpine AS frontend-build
 WORKDIR /src/frontend
 
 COPY frontend/package*.json ./
-RUN npm install
+RUN npm ci
 
 COPY frontend/ ./
 RUN npm run build -- --configuration production
