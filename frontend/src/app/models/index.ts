@@ -22,6 +22,8 @@ export interface CadastroEstabelecimentoDto {
   cep: string;
   logoUrl: string;
   bannerUrl: string;
+  logoFile?: File | null;
+  bannerFile?: File | null;
   corPrincipal: string;
   status: 'Pendente';
 }
@@ -35,6 +37,8 @@ export interface LoginResponse {
   email: string;
   nome: string;
   imagemUrl?: string | null;
+  logoUrl?: string | null;
+  bannerUrl?: string | null;
   statusEstabelecimento?: StatusEstabelecimento | null;
   temDelivery: boolean;
   temDashboard: boolean;
@@ -88,6 +92,7 @@ export interface ConfiguracaoLoja {
   nome: string;
   whatsapp: string;
   instagram: string;
+  documento: string;
   endereco: string;
   taxaEntrega: number;
   raioEntrega: number;
@@ -117,6 +122,7 @@ export interface Pedido {
   tipoPagamento: TipoPagamento;
   statusPagamento: StatusPagamento;
   estimadoEmMinutos: number;
+  motivoRecusa?: string;
   criadoEm: Date;
   atualizadoEm: Date;
 }
@@ -125,6 +131,8 @@ export interface ItemPedido {
   id: number;
   produtoId: number;
   produtoNome: string;
+  tamanhoId?: number;
+  tamanhoNome?: string;
   quantidade: number;
   preco: number;
   observacoes: string;
@@ -176,6 +184,7 @@ export interface Cliente {
   email: string;
   telefone: string;
   endereco?: string;
+  observacao?: string;
   cidade?: string;
   cep?: string;
   cpf?: string;
@@ -266,8 +275,13 @@ export interface PedidoFiscalResumo {
   clienteId: number;
   dataVenda: string;
   nomeProduto?: string | null;
+  numeroPedido?: string | null;
+  clienteNome?: string | null;
+  clienteTelefone?: string | null;
+  tipoEntrega?: string | null;
   quantidade: number;
   valorUnitario: number;
+  taxaEntrega: number;
   total: number;
   statusPedido: string;
   ultimaNota?: NotaFiscalManual | null;
@@ -284,6 +298,12 @@ export interface NotaFiscalManual {
   chaveAcesso?: string | null;
   temPdfDanfe: boolean;
   temXml: boolean;
+  temArquivoNota: boolean;
+  descricao?: string | null;
+  clienteNome?: string | null;
+  clienteDocumento?: string | null;
+  clienteCpf?: string | null;
+  clienteCnpj?: string | null;
   observacoesFiscais?: string | null;
   criadoEm: string;
   atualizadoEm: string;

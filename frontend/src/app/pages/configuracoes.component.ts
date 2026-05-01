@@ -7,6 +7,15 @@ import { ConfiguracaoLoja, HorarioFuncionamento } from '../models';
 import { Subject } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
 
+interface EnderecoForm {
+  cep: string;
+  rua: string;
+  numero: string;
+  bairro: string;
+  cidade: string;
+  complemento: string;
+}
+
 @Component({
   selector: 'app-configuracoes',
   standalone: true,
@@ -36,9 +45,73 @@ import { takeUntil } from 'rxjs/operators';
               <input type="text" [(ngModel)]="config.instagram" placeholder="@suasloja" />
             </div>
             <div class="form-group">
-              <label>Endereço</label>
-              <input type="text" [(ngModel)]="config.endereco" />
+              <label>CNPJ ou CPF da Loja</label>
+              <input type="text" [(ngModel)]="config.documento" placeholder="00.000.000/0000-00 ou 000.000.000-00" />
             </div>
+          </div>
+
+          <div class="media-grid">
+            <div class="media-field">
+              <label>Logo</label>
+              <img *ngIf="config.logo" [src]="config.logo" alt="Logo da loja" />
+              <span *ngIf="!config.logo">Sem logo cadastrada</span>
+              <input type="file" accept="image/*" (change)="selecionarImagem($event, 'logo')" />
+              <button type="button" class="btn small danger" *ngIf="config.logo" (click)="removerImagem('logo')">Remover logo</button>
+            </div>
+
+            <div class="media-field banner">
+              <label>Banner</label>
+              <img *ngIf="config.banner" [src]="config.banner" alt="Banner da loja" />
+              <span *ngIf="!config.banner">Sem banner cadastrado</span>
+              <input type="file" accept="image/*" (change)="selecionarImagem($event, 'banner')" />
+              <button type="button" class="btn small danger" *ngIf="config.banner" (click)="removerImagem('banner')">Remover banner</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="card config-section endereco-section">
+          <div class="section-title-row">
+            <div>
+              <h2>Endereco do Estabelecimento</h2>
+              <p>Essas informacoes aparecem para o cliente no cardapio.</p>
+            </div>
+          </div>
+
+          <div class="endereco-grid">
+            <div class="form-group cep-field">
+              <label>CEP</label>
+              <input type="text" [(ngModel)]="enderecoForm.cep" (ngModelChange)="atualizarEnderecoConfig()" placeholder="00000-000" />
+            </div>
+
+            <div class="form-group street-field">
+              <label>Endereco / Rua</label>
+              <input type="text" [(ngModel)]="enderecoForm.rua" (ngModelChange)="atualizarEnderecoConfig()" placeholder="Rua, avenida ou travessa" />
+            </div>
+
+            <div class="form-group number-field">
+              <label>Numero</label>
+              <input type="text" [(ngModel)]="enderecoForm.numero" (ngModelChange)="atualizarEnderecoConfig()" placeholder="123" />
+            </div>
+
+            <div class="form-group">
+              <label>Bairro</label>
+              <input type="text" [(ngModel)]="enderecoForm.bairro" (ngModelChange)="atualizarEnderecoConfig()" placeholder="Centro" />
+            </div>
+
+            <div class="form-group">
+              <label>Cidade</label>
+              <input type="text" [(ngModel)]="enderecoForm.cidade" (ngModelChange)="atualizarEnderecoConfig()" placeholder="Sua cidade" />
+            </div>
+
+            <div class="form-group complement-field">
+              <label>Complemento</label>
+              <input type="text" [(ngModel)]="enderecoForm.complemento" (ngModelChange)="atualizarEnderecoConfig()" placeholder="Sala, bloco, ponto de referencia" />
+            </div>
+          </div>
+
+          <div class="endereco-preview">
+            <span>Previa para o cliente</span>
+            <strong>{{ config.endereco || 'Endereco ainda nao informado' }}</strong>
           </div>
         </section>
 
@@ -149,12 +222,15 @@ export class ConfiguracoesComponent implements OnInit, OnDestroy {
 
   config: ConfiguracaoLoja | null = null;
   configBackup: ConfiguracaoLoja | null = null;
+  enderecoForm: EnderecoForm = this.criarEnderecoVazio();
 
   ngOnInit(): void {
     this.estabelecimento.getConfiguracao$().pipe(takeUntil(this.destroy$)).subscribe(config => {
       if (config) {
-        this.config = JSON.parse(JSON.stringify(config)); // deep copy
-        this.configBackup = JSON.parse(JSON.stringify(config));
+        const configAtual = JSON.parse(JSON.stringify(config)) as ConfiguracaoLoja;
+        this.config = configAtual;
+        this.configBackup = JSON.parse(JSON.stringify(configAtual));
+        this.enderecoForm = this.parseEndereco(configAtual.endereco);
       }
     });
   }
@@ -219,10 +295,98 @@ export class ConfiguracoesComponent implements OnInit, OnDestroy {
   async salvarConfiguracao(): Promise<void> {
     if (!this.config) return;
     try {
+      this.atualizarEnderecoConfig();
       await this.estabelecimento.salvarConfiguracao(this.config);
       this.configBackup = JSON.parse(JSON.stringify(this.config));
     } catch (error) {
       console.error('Erro ao salvar configurações:', error);
     }
+  }
+
+  atualizarEnderecoConfig(): void {
+    if (!this.config) return;
+
+    const partes = [
+      this.enderecoForm.rua,
+      this.enderecoForm.numero,
+      this.enderecoForm.bairro,
+      this.enderecoForm.cidade,
+      this.enderecoForm.cep,
+      this.enderecoForm.complemento
+    ]
+      .map(parte => parte.trim())
+      .filter(Boolean);
+
+    this.config.endereco = partes.join(', ');
+  }
+
+  async selecionarImagem(event: Event, tipo: 'logo' | 'banner'): Promise<void> {
+    if (!this.config) return;
+
+    const input = event.target as HTMLInputElement;
+    const arquivo = input.files?.[0];
+    if (!arquivo) return;
+
+    const dataUrl = await this.lerArquivoComoDataUrl(arquivo);
+    if (tipo === 'logo') {
+      this.config.logo = dataUrl;
+    } else {
+      this.config.banner = dataUrl;
+    }
+  }
+
+  removerImagem(tipo: 'logo' | 'banner'): void {
+    if (!this.config) return;
+
+    if (tipo === 'logo') {
+      this.config.logo = '';
+    } else {
+      this.config.banner = '';
+    }
+  }
+
+  private lerArquivoComoDataUrl(arquivo: File): Promise<string> {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result as string);
+      reader.onerror = () => reject('Falha ao ler imagem');
+      reader.readAsDataURL(arquivo);
+    });
+  }
+
+  private criarEnderecoVazio(): EnderecoForm {
+    return {
+      cep: '',
+      rua: '',
+      numero: '',
+      bairro: '',
+      cidade: '',
+      complemento: ''
+    };
+  }
+
+  private parseEndereco(endereco: string | null | undefined): EnderecoForm {
+    const form = this.criarEnderecoVazio();
+    const valor = endereco?.trim();
+    if (!valor) return form;
+
+    const cepMatch = valor.match(/\b\d{5}-?\d{3}\b/);
+    if (cepMatch) {
+      form.cep = cepMatch[0];
+    }
+
+    const partes = valor
+      .replace(form.cep, '')
+      .split(',')
+      .map(parte => parte.trim())
+      .filter(Boolean);
+
+    form.rua = partes[0] ?? '';
+    form.numero = partes[1] ?? '';
+    form.bairro = partes[2] ?? '';
+    form.cidade = partes[3] ?? '';
+    form.complemento = partes.slice(4).join(', ');
+
+    return form;
   }
 }

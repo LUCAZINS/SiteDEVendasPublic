@@ -18,6 +18,8 @@ namespace BackEndSite1.Context
         public DbSet<TAMANHOS_PRODUTO> TAMANHOS_PRODUTO { get; set; }
         public DbSet<Estabelecimento> estabelecimentos { get; set; }
         public DbSet<NotaFiscalManual> NotasFiscaisManuais { get; set; }
+        public DbSet<Pedido> Pedidos { get; set; }
+        public DbSet<PedidoItem> PedidoItens { get; set; }
 
         // Configura as propriedades do modelo para melhor compatibilidade com banco de dados.
         protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -54,6 +56,32 @@ namespace BackEndSite1.Context
 
             modelBuilder.Entity<NotaFiscalManual>()
                 .HasIndex(n => new { n.EstabelecimentoId, n.PedidoId });
+
+            modelBuilder.Entity<Pedido>()
+                .Property(p => p.Subtotal)
+                .HasPrecision(10, 2);
+
+            modelBuilder.Entity<Pedido>()
+                .Property(p => p.TaxaEntrega)
+                .HasPrecision(10, 2);
+
+            modelBuilder.Entity<Pedido>()
+                .Property(p => p.Total)
+                .HasPrecision(10, 2);
+
+            modelBuilder.Entity<PedidoItem>()
+                .HasOne(i => i.Pedido)
+                .WithMany(p => p.Itens)
+                .HasForeignKey(i => i.PedidoId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            modelBuilder.Entity<PedidoItem>()
+                .Property(i => i.PrecoUnitario)
+                .HasPrecision(10, 2);
+
+            modelBuilder.Entity<PedidoItem>()
+                .Property(i => i.Subtotal)
+                .HasPrecision(10, 2);
         }
     }
 }

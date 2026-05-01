@@ -10,6 +10,7 @@ namespace BackEndSite1.Dtos
         public string? Slug { get; set; }
         public string Nome { get; set; } = string.Empty;
         public string Email { get; set; } = string.Empty;
+        public string? Documento { get; set; }
         public string GoogleId { get; set; } = string.Empty;
         public string? CorTema { get; set; }
         public decimal TaxaEntrega { get; set; }
@@ -24,6 +25,10 @@ namespace BackEndSite1.Dtos
         public bool? TemCliente { get; set; }
         public bool? TemPagamentoAutomatico { get; set; }
         public IFormFile? Imagem { get; set; }
+        public IFormFile? Logo { get; set; }
+        public IFormFile? Banner { get; set; }
+        public bool RemoverLogo { get; set; }
+        public bool RemoverBanner { get; set; }
         public string Senha { get; set; } = string.Empty;
     }
 }

@@ -11,6 +11,7 @@ namespace BackEndSite1.Dtos
         public string? Banner { get; set; }
         public string? Whatsapp { get; set; }
         public string? Instagram { get; set; }
+        public string? Documento { get; set; }
         public string? Endereco { get; set; }
         public string? CorTema { get; set; }
         public decimal TaxaEntrega { get; set; }

@@ -18,6 +18,9 @@ namespace BackEndSite1.models
         public string Email { get; set; } = string.Empty;
         public string GoogleId { get; set; } = string.Empty; 
         public string SenhaHash { get; set; } = string.Empty;
+        public string? Documento { get; set; }
+        public string? LogoUrl { get; set; }
+        public string? BannerUrl { get; set; }
         public string? ImagemUrl { get; set; } = string.Empty;
         public string CorTema { get; set; } = "#7bdff2";
         public decimal TaxaEntrega { get; set; }

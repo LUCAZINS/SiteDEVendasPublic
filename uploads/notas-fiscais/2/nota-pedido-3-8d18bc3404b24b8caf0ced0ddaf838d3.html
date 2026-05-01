@@ -1,0 +1,67 @@
+﻿<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <title>Nota pedido #2345003</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 32px; color: #1f2937; }
+    header { display: flex; justify-content: space-between; gap: 24px; border-bottom: 2px solid #111827; padding-bottom: 18px; }
+    img { width: 96px; height: 96px; object-fit: contain; }
+    h1 { margin: 0 0 6px; font-size: 24px; }
+    h2 { margin-top: 26px; font-size: 16px; }
+    p { margin: 4px 0; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .box { border: 1px solid #d1d5db; border-radius: 8px; padding: 14px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+    th, td { border-bottom: 1px solid #e5e7eb; padding: 10px; text-align: left; }
+    th { background: #f3f4f6; }
+    small { display: block; color: #6b7280; margin-top: 3px; }
+    .total { margin-top: 16px; text-align: right; font-size: 18px; font-weight: bold; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>ESTABELECIMENTO 01</h1>
+      <p>Juiz De paz Jovino Francisco Braga, 1990</p>
+      <p>38998393623</p>
+    </div>
+    <div></div>
+  </header>
+
+  <h2>Dados da nota</h2>
+  <div class="grid">
+    <div class="box">
+      <p><strong>Pedido:</strong> #2345003</p>
+      <p><strong>Numero:</strong> 10</p>
+      <p><strong>Serie:</strong> 15</p>
+      <p><strong>Chave:</strong> 111</p>
+    </div>
+    <div class="box">
+      <p><strong>Cliente:</strong> ANA FLAVIA</p>
+      <p><strong>Documento:</strong> Nao informado</p>
+      <p><strong>CPF:</strong> 147</p>
+      <p><strong>CNPJ:</strong> 1212</p>
+    </div>
+  </div>
+
+  <h2>Descricao</h2>
+  <div class="box">1x heineken 200ml</div>
+
+  <h2>Itens</h2>
+  <table>
+    <thead><tr><th>Produto</th><th>Qtd.</th><th>Unitario</th><th>Total</th></tr></thead>
+    <tbody>
+                    <tr>
+                        <td>heineken 200ml</td>
+                        <td>1</td>
+                        <td>R$ 15,00</td>
+                        <td>R$ 15,00</td>
+                    </tr></tbody>
+  </table>
+  <p class="total">Total: R$ 18,00</p>
+
+  <h2>Observacoes fiscais</h2>
+  <div class="box">dddd</div>
+</body>
+</html>

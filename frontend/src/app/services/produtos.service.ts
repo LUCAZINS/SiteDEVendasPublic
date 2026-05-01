@@ -287,6 +287,8 @@ export class CategoriasService {
   providedIn: 'root'
 })
 export class ClientesService {
+  private readonly http = inject(HttpClient);
+  private readonly apiBase = 'http://localhost:5294/api';
   private clientes$ = new BehaviorSubject<Cliente[]>([]);
 
   constructor() {
@@ -298,8 +300,45 @@ export class ClientesService {
   }
 
   async carregarClientes(estabelecimentoId: number): Promise<void> {
-    // TODO: GET /api/Cliente/estabelecimento/{id}
-    this.clientes$.next([]);
+    try {
+      const response = await firstValueFrom(this.http.get<Cliente[]>(`${this.apiBase}/Cliente?estabelecimentoId=${estabelecimentoId}`));
+      this.clientes$.next(response || []);
+    } catch (err) {
+      console.error('Erro ao carregar clientes:', err);
+      this.clientes$.next([]);
+      throw err;
+    }
+  }
+
+  async criarCliente(payload: Partial<Cliente> & { estabelecimentoId: number }): Promise<Cliente> {
+    const response = await firstValueFrom(this.http.post<Cliente>(`${this.apiBase}/Cliente`, payload));
+    // refresh list
+    await this.carregarClientes(payload.estabelecimentoId);
+    return response;
+  }
+
+  async atualizarCliente(id: number, payload: Partial<Cliente> & { estabelecimentoId: number }): Promise<void> {
+    // Fetch the complete client data to send a full Cliente object to the backend
+    try {
+      const clienteCompleto = await firstValueFrom(
+        this.http.get<Cliente>(`${this.apiBase}/Cliente/${id}?estabelecimentoId=${payload.estabelecimentoId}`)
+      );
+      
+      // Merge the partial updates into the complete client
+      const body = { ...clienteCompleto, ...payload };
+      
+      await firstValueFrom(this.http.put(`${this.apiBase}/Cliente/${id}`, body));
+      await this.carregarClientes(payload.estabelecimentoId);
+    } catch (err) {
+      console.error('Erro ao atualizar cliente:', err);
+      throw err;
+    }
+  }
+
+  async deletarCliente(id: number, estabelecimentoId: number): Promise<void> {
+    await firstValueFrom(this.http.delete(`${this.apiBase}/Cliente/${id}?estabelecimentoId=${estabelecimentoId}`));
+    const list = this.clientes$.value.filter(c => c.id !== id);
+    this.clientes$.next(list);
   }
 }
 
@@ -330,44 +369,39 @@ export class DashboardService {
   }
 
   async carregarMetricas(estabelecimentoId: number): Promise<void> {
-    const historico = await firstValueFrom(
-      this.http.get<any[]>(`${this.apiBase}/Compra/historico?estabelecimentoId=${estabelecimentoId}`)
-    );
+    const pedidos = await this.carregarPedidosDashboard(estabelecimentoId);
+    const pedidosValidos = pedidos.filter(pedido => this.pedidoContaComoVenda(pedido));
 
     const hoje = new Date();
-    const hojeData = hoje.toISOString().slice(0, 10);
+    const hojeData = this.dataLocalKey(hoje);
 
-    const historicoHoje = (historico || []).filter(item => {
-      const dataItem = new Date(item.dataVenda).toISOString().slice(0, 10);
-      return dataItem === hojeData;
+    const pedidosHoje = pedidosValidos.filter(pedido => this.dataLocalKey(pedido.criadoEm) === hojeData);
+
+    const pedidosMes = pedidosValidos.filter(pedido => {
+      const dataPedido = new Date(pedido.criadoEm);
+      return dataPedido.getMonth() === hoje.getMonth() && dataPedido.getFullYear() === hoje.getFullYear();
     });
+    const custosProdutos = await this.carregarCustosProdutos(estabelecimentoId);
 
-    const historicoMes = (historico || []).filter(item => {
-      const dataItem = new Date(item.dataVenda);
-      return dataItem.getMonth() === hoje.getMonth() && dataItem.getFullYear() === hoje.getFullYear();
-    });
-
-    const clientesHoje = new Set<number>(historicoHoje.map(item => item.clienteId));
-    const clientesAntes = new Set<number>(
-      (historico || [])
-        .filter(item => new Date(item.dataVenda).toISOString().slice(0, 10) < hojeData)
-        .map(item => item.clienteId)
+    const clientesHoje = new Set(pedidosHoje.map(pedido => this.clientePedidoKey(pedido)).filter(Boolean));
+    const clientesAntes = new Set(
+      pedidos
+        .filter(pedido => this.dataLocalKey(pedido.criadoEm) < hojeData)
+        .map(pedido => this.clientePedidoKey(pedido))
+        .filter(Boolean)
     );
 
-    const vendasDia = historicoHoje.reduce((sum, item) => sum + Number(item.valorUnitario) * Number(item.quantidade), 0);
-    const produtosVendidos = historicoHoje.reduce((sum, item) => sum + Number(item.quantidade), 0);
-    const faturamentoMensal = historicoMes.reduce((sum, item) => sum + Number(item.valorUnitario) * Number(item.quantidade), 0);
-    const lucroEstimado = historicoMes.reduce(
-      (sum, item) => sum + (Number(item.valorUnitario) - Number(item.valorCusto)) * Number(item.quantidade),
-      0
-    );
-    const pedidosPendentes = (historico || []).filter(item => item.statusPedido === 'Pendente').length;
-    const pedidosAguardandoAprovacao = (historico || []).filter(item => item.statusPedido === 'Aguardando').length;
-    const ticketMedio = historicoHoje.length > 0 ? vendasDia / historicoHoje.length : 0;
+    const vendasDia = pedidosHoje.reduce((sum, pedido) => sum + this.valorPedido(pedido), 0);
+    const produtosVendidos = pedidosHoje.reduce((sum, pedido) => sum + this.quantidadeItens(pedido), 0);
+    const faturamentoMensal = pedidosMes.reduce((sum, pedido) => sum + this.valorPedido(pedido), 0);
+    const lucroEstimado = pedidosMes.reduce((sum, pedido) => sum + this.lucroPedido(pedido, custosProdutos), 0);
+    const pedidosPendentes = pedidos.filter(pedido => pedido.status === 'Pendente').length;
+    const pedidosAguardandoAprovacao = pedidos.filter(pedido => pedido.status === 'Aguardando').length;
+    const ticketMedio = pedidosHoje.length > 0 ? vendasDia / pedidosHoje.length : 0;
 
     const metricas: DashboardMetricas = {
       vendasDia,
-      pedidosHoje: historicoHoje.length,
+      pedidosHoje: pedidosHoje.length,
       pedidosPendentes,
       pedidosAguardandoAprovacao,
       ticketMedio,
@@ -381,9 +415,8 @@ export class DashboardService {
   }
 
   async carregarVendasPorPeriodo(estabelecimentoId: number): Promise<void> {
-    const historico = await firstValueFrom(
-      this.http.get<any[]>(`${this.apiBase}/Compra/historico?estabelecimentoId=${estabelecimentoId}`)
-    );
+    const pedidos = (await this.carregarPedidosDashboard(estabelecimentoId))
+      .filter(pedido => this.pedidoContaComoVenda(pedido));
 
     const hoje = new Date();
     const periodos: VendasPorPeriodo[] = [];
@@ -391,10 +424,10 @@ export class DashboardService {
     for (let diasAtras = 6; diasAtras >= 0; diasAtras--) {
       const data = new Date(hoje);
       data.setDate(hoje.getDate() - diasAtras);
-      const dataKey = data.toISOString().slice(0, 10);
-      const vendasNoDia = (historico || []).filter(item => new Date(item.dataVenda).toISOString().slice(0, 10) === dataKey);
-      const valor = vendasNoDia.reduce((sum, item) => sum + Number(item.valorUnitario) * Number(item.quantidade), 0);
-      const quantidade = vendasNoDia.reduce((sum, item) => sum + Number(item.quantidade), 0);
+      const dataKey = this.dataLocalKey(data);
+      const vendasNoDia = pedidos.filter(pedido => this.dataLocalKey(pedido.criadoEm) === dataKey);
+      const valor = vendasNoDia.reduce((sum, pedido) => sum + this.valorPedido(pedido), 0);
+      const quantidade = vendasNoDia.reduce((sum, pedido) => sum + this.quantidadeItens(pedido), 0);
       periodos.push({ data: dataKey, valor, quantidade });
     }
 
@@ -402,20 +435,20 @@ export class DashboardService {
   }
 
   async carregarProdutosMaisVendidos(estabelecimentoId: number): Promise<void> {
-    const historico = await firstValueFrom<any[]>(
-      this.http.get<any[]>(`${this.apiBase}/Compra/historico?estabelecimentoId=${estabelecimentoId}`)
-    );
+    const pedidos = (await this.carregarPedidosDashboard(estabelecimentoId))
+      .filter(pedido => this.pedidoContaComoVenda(pedido));
 
-    const agruparPorProduto = (historico || []).reduce<Map<number, ProdutoMaisVendido>>((map, item) => {
+    const itens = pedidos.flatMap(pedido => pedido.itens ?? []);
+    const agruparPorProduto = itens.reduce<Map<number, ProdutoMaisVendido>>((map, item) => {
       const produtoId = Number(item.produtoId);
       const entrada = map.get(produtoId) || {
         produtoId,
-        nome: item.nomeProduto || item.descricaoProduto || 'Produto desconhecido',
+        nome: item.produtoNome || 'Produto desconhecido',
         quantidade: 0,
         valor: 0
       };
       entrada.quantidade += Number(item.quantidade);
-      entrada.valor += Number(item.valorUnitario) * Number(item.quantidade);
+      entrada.valor += Number(item.preco) * Number(item.quantidade);
       map.set(produtoId, entrada);
       return map;
     }, new Map<number, ProdutoMaisVendido>());
@@ -425,6 +458,65 @@ export class DashboardService {
       .slice(0, 5);
 
     this.produtosMaisVendidos$.next(produtos);
+  }
+
+  private async carregarPedidosDashboard(estabelecimentoId: number): Promise<any[]> {
+    const pedidos = await firstValueFrom<any[]>(
+      this.http.get<any[]>(`${this.apiBase}/Pedido/estabelecimento/${estabelecimentoId}`)
+    );
+
+    return pedidos || [];
+  }
+
+  private async carregarCustosProdutos(estabelecimentoId: number): Promise<Map<number, number>> {
+    try {
+      const produtos = await firstValueFrom<any[]>(
+        this.http.get<any[]>(`${this.apiBase}/Produto?estabelecimentoId=${estabelecimentoId}`)
+      );
+
+      return (produtos || []).reduce<Map<number, number>>((map, produto) => {
+        map.set(Number(produto?.id ?? 0), Number(produto?.precoDeCusto ?? 0));
+        return map;
+      }, new Map<number, number>());
+    } catch (error) {
+      console.error('Erro ao carregar custos para o dashboard:', error);
+      return new Map<number, number>();
+    }
+  }
+
+  private dataLocalKey(value: string | Date): string {
+    const data = new Date(value);
+    const ano = data.getFullYear();
+    const mes = String(data.getMonth() + 1).padStart(2, '0');
+    const dia = String(data.getDate()).padStart(2, '0');
+    return `${ano}-${mes}-${dia}`;
+  }
+
+  private valorPedido(pedido: any): number {
+    return Number(pedido?.total ?? 0);
+  }
+
+  private quantidadeItens(pedido: any): number {
+    return (pedido?.itens ?? []).reduce((sum: number, item: any) => sum + Number(item?.quantidade ?? 0), 0);
+  }
+
+  private lucroPedido(pedido: any, custosProdutos: Map<number, number>): number {
+    const lucroItens = (pedido?.itens ?? []).reduce((sum: number, item: any) => {
+      const quantidade = Number(item?.quantidade ?? 0);
+      const preco = Number(item?.preco ?? 0);
+      const custo = custosProdutos.get(Number(item?.produtoId ?? 0)) ?? 0;
+      return sum + (preco - custo) * quantidade;
+    }, 0);
+
+    return lucroItens + Number(pedido?.taxaEntrega ?? 0);
+  }
+
+  private clientePedidoKey(pedido: any): string {
+    return String(pedido?.clienteToken || pedido?.clienteEmail || pedido?.clienteTelefone || pedido?.clienteNome || '').trim();
+  }
+
+  private pedidoContaComoVenda(pedido: any): boolean {
+    return pedido?.status !== 'Cancelado' && pedido?.status !== 'Recusado';
   }
 
   private inicializarMockData(): void {

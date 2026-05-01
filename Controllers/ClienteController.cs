@@ -83,7 +83,7 @@ namespace BackEndSite1.Controllers
 
         // Atualiza um cliente existente.
         [HttpPut("{id}")]
-        public async Task<IActionResult> PutCliente(int id, [FromForm] Cliente cliente)
+        public async Task<IActionResult> PutCliente(int id, [FromBody] Cliente cliente)
         {
             if (cliente.EstabelecimentoId <= 0)
             {
@@ -129,7 +129,7 @@ namespace BackEndSite1.Controllers
 
         // Deleta um cliente.
         [HttpDelete("{id}")]
-        public async Task<IActionResult> DeleteCliente(int id, [FromForm] int estabelecimentoId)
+        public async Task<IActionResult> DeleteCliente(int id, [FromQuery] int estabelecimentoId)
         {
             if (estabelecimentoId <= 0)
             {

@@ -15,6 +15,11 @@ namespace BackEndSite1.Dtos
         public string? Numero { get; set; }
         public string? Serie { get; set; }
         public string? ChaveAcesso { get; set; }
+        public string? Descricao { get; set; }
+        public string? ClienteNome { get; set; }
+        public string? ClienteDocumento { get; set; }
+        public string? ClienteCpf { get; set; }
+        public string? ClienteCnpj { get; set; }
         public string? ObservacoesFiscais { get; set; }
         public IFormFile? PdfDanfe { get; set; }
         public IFormFile? Xml { get; set; }
@@ -32,6 +37,12 @@ namespace BackEndSite1.Dtos
         public string? ChaveAcesso { get; set; }
         public bool TemPdfDanfe { get; set; }
         public bool TemXml { get; set; }
+        public bool TemArquivoNota { get; set; }
+        public string? Descricao { get; set; }
+        public string? ClienteNome { get; set; }
+        public string? ClienteDocumento { get; set; }
+        public string? ClienteCpf { get; set; }
+        public string? ClienteCnpj { get; set; }
         public string? ObservacoesFiscais { get; set; }
         public DateTime CriadoEm { get; set; }
         public DateTime AtualizadoEm { get; set; }
@@ -46,8 +57,13 @@ namespace BackEndSite1.Dtos
         public int ClienteId { get; set; }
         public DateTime DataVenda { get; set; }
         public string? NomeProduto { get; set; }
+        public string? NumeroPedido { get; set; }
+        public string? ClienteNome { get; set; }
+        public string? ClienteTelefone { get; set; }
+        public string? TipoEntrega { get; set; }
         public int Quantidade { get; set; }
         public decimal ValorUnitario { get; set; }
+        public decimal TaxaEntrega { get; set; }
         public decimal Total { get; set; }
         public string StatusPedido { get; set; } = string.Empty;
         public NotaFiscalManualResponse? UltimaNota { get; set; }

@@ -249,7 +249,7 @@ export class PagamentosComponent {}
             <button type="button" class="fiscal-row" *ngFor="let nota of pendentes" (click)="selecionarNota(nota)">
               <span>
                 <strong>Pedido #{{ nota.pedidoId }}</strong>
-                <small>{{ nota.pedido?.nomeProduto || 'Pedido com nota pendente' }}</small>
+                <small>{{ nota.pedido?.numeroPedido || nota.pedido?.nomeProduto || 'Pedido com nota pendente' }}</small>
               </span>
               <em>{{ labelStatus(nota.status) }}</em>
             </button>
@@ -261,7 +261,7 @@ export class PagamentosComponent {}
               <button type="button" (click)="selecionarPedido(pedido)">
                 <span>
                   <strong>Pedido #{{ pedido.id }}</strong>
-                  <small>{{ pedido.nomeProduto || 'Produto' }} · R$ {{ pedido.total | number: '1.2-2' }}</small>
+                  <small>{{ pedido.numeroPedido || pedido.nomeProduto || 'Produto' }} - {{ pedido.clienteNome || 'Cliente' }} - R$ {{ pedido.total | number: '1.2-2' }}</small>
                 </span>
                 <em>{{ labelStatus(pedido.ultimaNota?.status || 'NaoSolicitada') }}</em>
               </button>
@@ -319,6 +319,35 @@ export class PagamentosComponent {}
             </label>
 
             <label>
+              Descricao
+              <textarea rows="3" [(ngModel)]="form.descricao" name="descricao"></textarea>
+            </label>
+
+            <div class="form-grid">
+              <label>
+                Cliente
+                <input type="text" [(ngModel)]="form.clienteNome" name="clienteNome" />
+              </label>
+
+              <label>
+                Documento
+                <input type="text" [(ngModel)]="form.clienteDocumento" name="clienteDocumento" placeholder="RG, IE ou outro" />
+              </label>
+            </div>
+
+            <div class="form-grid">
+              <label>
+                CPF
+                <input type="text" [(ngModel)]="form.clienteCpf" name="clienteCpf" />
+              </label>
+
+              <label>
+                CNPJ
+                <input type="text" [(ngModel)]="form.clienteCnpj" name="clienteCnpj" />
+              </label>
+            </div>
+
+            <label>
               Observações fiscais
               <textarea rows="4" [(ngModel)]="form.observacoesFiscais" name="observacoesFiscais"></textarea>
             </label>
@@ -336,6 +365,7 @@ export class PagamentosComponent {}
             </div>
 
             <div class="arquivo-links" *ngIf="notaSelecionada">
+              <a *ngIf="notaSelecionada.temArquivoNota" [href]="urlArquivoNota(notaSelecionada)" target="_blank" rel="noopener">Abrir arquivo da nota</a>
               <a *ngIf="notaSelecionada.temPdfDanfe" [href]="urlPdf(notaSelecionada)" target="_blank" rel="noopener">Abrir PDF/DANFE</a>
               <a *ngIf="notaSelecionada.temXml" [href]="urlXml(notaSelecionada)" target="_blank" rel="noopener">Baixar XML</a>
             </div>
@@ -382,6 +412,11 @@ export class NotasFiscaisComponent implements OnInit {
     numero: '',
     serie: '',
     chaveAcesso: '',
+    descricao: '',
+    clienteNome: '',
+    clienteDocumento: '',
+    clienteCpf: '',
+    clienteCnpj: '',
     observacoesFiscais: ''
   };
 
@@ -471,6 +506,11 @@ export class NotasFiscaisComponent implements OnInit {
         numero: this.form.numero,
         serie: this.form.serie,
         chaveAcesso: this.form.chaveAcesso,
+        descricao: this.form.descricao,
+        clienteNome: this.form.clienteNome,
+        clienteDocumento: this.form.clienteDocumento,
+        clienteCpf: this.form.clienteCpf,
+        clienteCnpj: this.form.clienteCnpj,
         observacoesFiscais: this.form.observacoesFiscais,
         pdfDanfe: this.pdfDanfe,
         xml: this.xml
@@ -516,6 +556,10 @@ export class NotasFiscaisComponent implements OnInit {
     return this.notasService.urlXml(nota.id, this.estabelecimentoId);
   }
 
+  urlArquivoNota(nota: NotaFiscalManual): string {
+    return this.notasService.urlArquivoNota(nota.id, this.estabelecimentoId);
+  }
+
   private async carregarHistoricoPedido(pedidoId: number): Promise<void> {
     this.historicoPedido = await this.notasService.getHistoricoPorPedido(pedidoId, this.estabelecimentoId);
   }
@@ -526,6 +570,11 @@ export class NotasFiscaisComponent implements OnInit {
       numero: nota?.numero ?? '',
       serie: nota?.serie ?? '',
       chaveAcesso: nota?.chaveAcesso ?? '',
+      descricao: nota?.descricao ?? this.pedidoSelecionado?.nomeProduto ?? '',
+      clienteNome: nota?.clienteNome ?? this.pedidoSelecionado?.clienteNome ?? '',
+      clienteDocumento: nota?.clienteDocumento ?? '',
+      clienteCpf: nota?.clienteCpf ?? '',
+      clienteCnpj: nota?.clienteCnpj ?? '',
       observacoesFiscais: nota?.observacoesFiscais ?? ''
     };
   }

@@ -55,6 +55,16 @@ namespace BackEndSite1.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<bool>("Anonimo")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("ClienteToken")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Email")
+                        .HasColumnType("text");
+
                     b.Property<string>("Endereco")
                         .HasColumnType("text");
 
@@ -69,6 +79,13 @@ namespace BackEndSite1.Migrations
 
                     b.Property<int?>("NumeroMesa")
                         .HasColumnType("integer");
+
+                    b.Property<string>("Observacao")
+                        .HasColumnType("text");
+
+                    b.Property<string>("SenhaHash")
+                        .IsRequired()
+                        .HasColumnType("text");
 
                     b.Property<string>("Telefone")
                         .HasColumnType("text");
@@ -273,6 +290,9 @@ namespace BackEndSite1.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("ArquivoNotaPath")
+                        .HasColumnType("text");
+
                     b.Property<DateTime>("AtualizadoEm")
                         .HasColumnType("timestamp with time zone");
 
@@ -282,8 +302,23 @@ namespace BackEndSite1.Migrations
                     b.Property<string>("ChaveAcesso")
                         .HasColumnType("text");
 
+                    b.Property<string>("ClienteCnpj")
+                        .HasColumnType("text");
+
+                    b.Property<string>("ClienteCpf")
+                        .HasColumnType("text");
+
+                    b.Property<string>("ClienteDocumento")
+                        .HasColumnType("text");
+
+                    b.Property<string>("ClienteNome")
+                        .HasColumnType("text");
+
                     b.Property<DateTime>("CriadoEm")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Descricao")
+                        .HasColumnType("text");
 
                     b.Property<DateTime?>("EmitidaEm")
                         .HasColumnType("timestamp with time zone");
@@ -374,6 +409,124 @@ namespace BackEndSite1.Migrations
                     b.ToTable("PRODUTOS");
                 });
 
+            modelBuilder.Entity("BackEndSite1.models.Pedido", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("AtualizadoEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ClienteEmail")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("ClienteNome")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("ClienteTelefone")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("ClienteToken")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("CriadoEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("EnderecoEntrega")
+                        .HasColumnType("text");
+
+                    b.Property<int>("EstabelecimentoId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("EstimadoEmMinutos")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("MotivoRecusa")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Numero")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Observacoes")
+                        .HasColumnType("text");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("Subtotal")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("numeric(10,2)");
+
+                    b.Property<decimal>("TaxaEntrega")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("numeric(10,2)");
+
+                    b.Property<string>("TipoEntrega")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<decimal>("Total")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("numeric(10,2)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Pedidos");
+                });
+
+            modelBuilder.Entity("BackEndSite1.models.PedidoItem", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Observacoes")
+                        .HasColumnType("text");
+
+                    b.Property<int>("PedidoId")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("PrecoUnitario")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("numeric(10,2)");
+
+                    b.Property<int>("ProdutoId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("ProdutoNome")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("Quantidade")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("Subtotal")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("numeric(10,2)");
+
+                    b.Property<int?>("TamanhoId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("TamanhoNome")
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PedidoId");
+
+                    b.ToTable("PedidoItens");
+                });
+
             modelBuilder.Entity("BackEndSite1.models.TAMANHOS_PRODUTO", b =>
                 {
                     b.Property<int>("Id")
@@ -429,7 +582,7 @@ namespace BackEndSite1.Migrations
 
             modelBuilder.Entity("BackEndSite1.models.NotaFiscalManual", b =>
                 {
-                    b.HasOne("BackEndSite1.models.HistoricoVendas", "Pedido")
+                    b.HasOne("BackEndSite1.models.Pedido", "Pedido")
                         .WithMany()
                         .HasForeignKey("PedidoId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -447,6 +600,17 @@ namespace BackEndSite1.Migrations
                         .IsRequired();
 
                     b.Navigation("Estabelecimento");
+                });
+
+            modelBuilder.Entity("BackEndSite1.models.PedidoItem", b =>
+                {
+                    b.HasOne("BackEndSite1.models.Pedido", "Pedido")
+                        .WithMany("Itens")
+                        .HasForeignKey("PedidoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Pedido");
                 });
 
             modelBuilder.Entity("BackEndSite1.models.TAMANHOS_PRODUTO", b =>
@@ -468,6 +632,11 @@ namespace BackEndSite1.Migrations
             modelBuilder.Entity("BackEndSite1.models.PRODUTOS", b =>
                 {
                     b.Navigation("Tamanhos");
+                });
+
+            modelBuilder.Entity("BackEndSite1.models.Pedido", b =>
+                {
+                    b.Navigation("Itens");
                 });
 #pragma warning restore 612, 618
         }

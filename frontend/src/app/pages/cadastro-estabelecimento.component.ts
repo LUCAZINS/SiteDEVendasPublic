@@ -196,6 +196,8 @@ export class CadastroEstabelecimentoComponent {
         cep: this.form.cep,
         logoUrl: this.form.logoUrl,
         bannerUrl: this.form.bannerUrl,
+        logoFile: this.form.logoFile,
+        bannerFile: this.form.bannerFile,
         corPrincipal: this.form.corPrincipal,
         status: 'Pendente'
       };
@@ -229,12 +231,14 @@ export class CadastroEstabelecimentoComponent {
   async onLogoChange(event: Event): Promise<void> {
     const input = event.target as HTMLInputElement;
     if (!input.files?.length) return;
+    this.form.logoFile = input.files[0];
     this.form.logoUrl = await this.readFileAsDataUrl(input.files[0]);
   }
 
   async onBannerChange(event: Event): Promise<void> {
     const input = event.target as HTMLInputElement;
     if (!input.files?.length) return;
+    this.form.bannerFile = input.files[0];
     this.form.bannerUrl = await this.readFileAsDataUrl(input.files[0]);
   }
 

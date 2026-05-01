@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { UiService } from '../services/ui.service';
 import { PedidosService } from '../services/pedidos.service';
+import { AuthService } from '../services/auth.service';
 import { Pedido, StatusPedido } from '../models';
 import { Subject } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
@@ -53,6 +54,7 @@ import { takeUntil } from 'rxjs/operators';
               <h3>{{ pedido.numero }}</h3>
               <p class="cliente-nome">{{ pedido.clienteNome }}</p>
               <p class="cliente-tel">{{ pedido.clienteTelefone }}</p>
+              <p class="cliente-tel" *ngIf="pedido.clienteEmail">{{ pedido.clienteEmail }}</p>
             </div>
 
             <div class="pedido-meta">
@@ -75,7 +77,7 @@ import { takeUntil } from 'rxjs/operators';
           <div class="pedido-itens">
             <div *ngFor="let item of pedido.itens" class="item">
               <span class="qty">{{ item.quantidade }}x</span>
-              <span class="nome">{{ item.produtoNome }}</span>
+              <span class="nome">{{ item.produtoNome }} <small *ngIf="item.tamanhoNome">({{ item.tamanhoNome }})</small></span>
               <span class="preco">R$ {{ item.preco * item.quantidade | number: '1.2-2' }}</span>
             </div>
             <div *ngIf="pedido.taxaEntrega > 0" class="taxa">
@@ -89,6 +91,32 @@ import { takeUntil } from 'rxjs/operators';
 
           <div *ngIf="pedido.enderecoEntrega" class="endereco">
             <strong>Endereço:</strong> {{ pedido.enderecoEntrega }}
+          </div>
+
+          <div *ngIf="pedido.tipoEntrega === 'Delivery'" class="delivery-info">
+            <div>
+              <span>Cliente</span>
+              <strong>{{ pedido.clienteNome }}</strong>
+            </div>
+            <div>
+              <span>Contato</span>
+              <strong>{{ pedido.clienteTelefone || pedido.clienteEmail || 'Nao informado' }}</strong>
+            </div>
+            <div class="wide">
+              <span>Entrega</span>
+              <strong>{{ pedido.enderecoEntrega || 'Endereco nao informado' }}</strong>
+            </div>
+          </div>
+
+          <div class="ajustes-pedido" *ngIf="pedido.status === 'Aguardando' || pedido.status === 'Pendente'">
+            <label>
+              Taxa de entrega cobrada
+              <input type="number" min="0" step="0.01" [(ngModel)]="pedido.taxaEntrega" />
+            </label>
+            <label>
+              Tempo de espera (min)
+              <input type="number" min="0" [(ngModel)]="pedido.estimadoEmMinutos" />
+            </label>
           </div>
 
           <!-- Ações -->
@@ -135,7 +163,10 @@ import { takeUntil } from 'rxjs/operators';
 export class PedidosComponent implements OnInit, OnDestroy {
   private readonly ui = inject(UiService);
   private readonly pedidosService = inject(PedidosService);
+  private readonly auth = inject(AuthService);
   private destroy$ = new Subject<void>();
+  private pollingTimer: ReturnType<typeof setInterval> | null = null;
+  private readonly atualizarAoFocar = () => this.carregarPedidos();
 
   filtros: (StatusPedido | 'Todos')[] = [
     'Todos',
@@ -160,10 +191,16 @@ export class PedidosComponent implements OnInit, OnDestroy {
       this.atualizarListagem();
     });
 
-    this.pedidosService.carregarPedidos(1);
+    this.carregarPedidos();
+    this.pollingTimer = setInterval(() => this.carregarPedidos(), 3000);
+    window.addEventListener('focus', this.atualizarAoFocar);
   }
 
   ngOnDestroy(): void {
+    if (this.pollingTimer) {
+      clearInterval(this.pollingTimer);
+    }
+    window.removeEventListener('focus', this.atualizarAoFocar);
     this.destroy$.next();
     this.destroy$.complete();
   }
@@ -192,7 +229,7 @@ export class PedidosComponent implements OnInit, OnDestroy {
 
   async aceitarPedido(pedido: Pedido): Promise<void> {
     try {
-      await this.pedidosService.aceitarPedido(pedido.id);
+      await this.pedidosService.atualizarAjustesPedido(pedido);
       this.ui.mostrarToast(`Pedido ${pedido.numero} aceito!`, 'sucesso');
     } catch (error) {
       this.ui.mostrarToast('Erro ao aceitar pedido', 'erro');
@@ -207,7 +244,8 @@ export class PedidosComponent implements OnInit, OnDestroy {
 
     if (confirmado) {
       try {
-        await this.pedidosService.recusarPedido(pedido.id);
+        const motivo = window.prompt('Informe o motivo da recusa para o cliente:') ?? '';
+        await this.pedidosService.recusarPedido(pedido.id, motivo);
         this.ui.mostrarToast(`Pedido ${pedido.numero} recusado`, 'aviso');
       } catch (error) {
         this.ui.mostrarToast('Erro ao recusar pedido', 'erro');
@@ -227,5 +265,12 @@ export class PedidosComponent implements OnInit, OnDestroy {
   verDetalhes(pedido: Pedido): void {
     this.pedidosService.selecionarPedido(pedido);
     // TODO: abrir modal ou navegar para página de detalhes
+  }
+
+  private carregarPedidos(): void {
+    const estabelecimentoId = this.auth.getSessao()?.estabelecimentoId ?? 0;
+    if (estabelecimentoId > 0) {
+      void this.pedidosService.carregarPedidos(estabelecimentoId);
+    }
   }
 }

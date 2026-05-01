@@ -7,9 +7,14 @@ namespace BackEndSite1.models
         public int Id { get; set; }
         public int EstabelecimentoId { get; set; }
         public string? Nome { get; set; }
+        public string? Email { get; set; }
+        public string SenhaHash { get; set; } = string.Empty;
+        public string ClienteToken { get; set; } = string.Empty;
+        public bool Anonimo { get; set; }
         public string? Telefone { get; set; }
         public EnumModoCliente ModoCliente { get; set; }
         public string? Endereco { get; set; }
+        public string? Observacao { get; set; }
         public int? NumeroMesa { get; set; }
         public string ObterLocalAtendimento()
         {

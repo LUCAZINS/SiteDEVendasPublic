@@ -31,6 +31,8 @@ namespace BackEndSite1.Controllers
                 loja.Nome,
                 loja.Slug,
                 loja.ImagemUrl,
+                loja.LogoUrl,
+                loja.BannerUrl,
                 loja.CorTema,
                 loja.TaxaEntrega,
                 loja.Endereco,
@@ -64,24 +66,13 @@ namespace BackEndSite1.Controllers
             }
 
             var produtos = await _context.PRODUTOS
+                .Include(x => x.Tamanhos)
                 .Where(x => x.EstabelecimentoId == loja.Id && x.Status == models.EnumStatusProduto.Ativo)
                 .OrderBy(x => x.Categoria)
                 .ThenBy(x => x.Nome)
-                .Select(x => new
-                {
-                    x.Id,
-                    x.EstabelecimentoId,
-                    x.Categoria,
-                    x.Nome,
-                    x.Descricao,
-                    x.PrecoDeVenda,
-                    x.Quantidade,
-                    x.Status,
-                    x.ImagemUrl
-                })
                 .ToListAsync();
 
-            return Ok(produtos);
+            return Ok(produtos.Select(MapProdutoPublico));
         }
 
         [HttpGet("produtos/estabelecimento/{estabelecimentoId}")]
@@ -96,24 +87,13 @@ namespace BackEndSite1.Controllers
             }
 
             var produtos = await _context.PRODUTOS
+                .Include(x => x.Tamanhos)
                 .Where(x => x.EstabelecimentoId == estabelecimentoId && x.Status == models.EnumStatusProduto.Ativo)
                 .OrderBy(x => x.Categoria)
                 .ThenBy(x => x.Nome)
-                .Select(x => new
-                {
-                    x.Id,
-                    x.EstabelecimentoId,
-                    x.Categoria,
-                    x.Nome,
-                    x.Descricao,
-                    x.PrecoDeVenda,
-                    x.Quantidade,
-                    x.Status,
-                    x.ImagemUrl
-                })
                 .ToListAsync();
 
-            return Ok(produtos);
+            return Ok(produtos.Select(MapProdutoPublico));
         }
 
         [HttpGet("categorias/{slug}")]
@@ -227,6 +207,8 @@ namespace BackEndSite1.Controllers
                     loja.Nome,
                     loja.Slug,
                     loja.ImagemUrl,
+                    loja.LogoUrl,
+                    loja.BannerUrl,
                     loja.CorTema,
                     loja.TaxaEntrega
                 },
@@ -287,12 +269,38 @@ namespace BackEndSite1.Controllers
                 loja.Nome,
                 loja.Slug,
                 loja.ImagemUrl,
+                loja.LogoUrl,
+                loja.BannerUrl,
                 loja.CorTema,
                 loja.TaxaEntrega,
                 loja.Endereco,
                 loja.Telefone,
                 loja.StatusLoja,
                 loja.StatusOnline
+            };
+        }
+
+        private static object MapProdutoPublico(models.PRODUTOS produto)
+        {
+            return new
+            {
+                produto.Id,
+                produto.EstabelecimentoId,
+                produto.Categoria,
+                produto.Nome,
+                produto.Descricao,
+                produto.PrecoDeVenda,
+                produto.Quantidade,
+                produto.Status,
+                produto.ImagemUrl,
+                Tamanhos = produto.Tamanhos.Select(t => new
+                {
+                    t.Id,
+                    t.Nome,
+                    t.ConsumoQuantidade,
+                    t.UnidadeMedida,
+                    PrecoDeVenda = t.PrecoDeVenda ?? produto.PrecoDeVenda
+                })
             };
         }
 

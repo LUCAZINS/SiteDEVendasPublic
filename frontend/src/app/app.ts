@@ -4,6 +4,7 @@ import { RouterOutlet, Router } from '@angular/router';
 import { UiService } from './services/ui.service';
 import { AuthService } from './services/auth.service';
 import { EstabelecimentoService } from './services/estabelecimento.service';
+import { PedidosService } from './services/pedidos.service';
 import { SidebarComponent, TopbarComponent, ToastComponent, ModalComponent } from './components';
 import { LoginResponse, Estabelecimento, StatusLoja } from './models';
 import { Subject } from 'rxjs';
@@ -134,6 +135,7 @@ export class App implements OnInit, OnDestroy {
   readonly ui = inject(UiService);
   private readonly auth = inject(AuthService);
   private readonly estabelecimentoService = inject(EstabelecimentoService);
+  private readonly pedidosService = inject(PedidosService);
   private readonly router = inject(Router);
   private destroy$ = new Subject<void>();
 
@@ -142,7 +144,7 @@ export class App implements OnInit, OnDestroy {
   statusLoja: StatusLoja = 'Fechado';
   tema: 'light' | 'dark' = 'light';
   sidebarCollapsed = false;
-  notificacoes = 1;
+  notificacoes = 0;
   toasts: any[] = [];
   modals: any[] = [];
 
@@ -205,13 +207,30 @@ export class App implements OnInit, OnDestroy {
     this.auth.getSessao$().pipe(takeUntil(this.destroy$)).subscribe(sessao => {
       this.sessao = sessao;
       if (!sessao) {
+        this.pedidosService.pararMonitoramento();
         return;
       }
 
       if (sessao.estabelecimentoId && sessao.tipoAcesso === 'Estabelecimento') {
-        void this.estabelecimentoService.carregarEstabelecimento(sessao.estabelecimentoId);
-        void this.estabelecimentoService.carregarConfiguracao(sessao.estabelecimentoId);
+        void (async () => {
+          await this.estabelecimentoService.carregarEstabelecimento(sessao.estabelecimentoId!);
+          await this.estabelecimentoService.carregarConfiguracao(sessao.estabelecimentoId!);
+        })();
+        this.pedidosService.iniciarMonitoramento(sessao.estabelecimentoId);
+      } else {
+        this.pedidosService.pararMonitoramento();
       }
+    });
+
+    this.pedidosService.getAguardando$().pipe(takeUntil(this.destroy$)).subscribe(total => {
+      this.notificacoes = total;
+    });
+
+    this.pedidosService.getNovosPedidos$().pipe(takeUntil(this.destroy$)).subscribe(pedidos => {
+      const primeiro = pedidos[0];
+      const plural = pedidos.length > 1 ? 's' : '';
+      this.ui.mostrarToast(`${pedidos.length} novo${plural} pedido${plural} aguardando aprovação${primeiro?.numero ? ` (${primeiro.numero})` : ''}.`, 'sucesso');
+      this.tocarAlertaPedido();
     });
 
     this.estabelecimentoService.getEstabelecimento$().pipe(takeUntil(this.destroy$)).subscribe(est => {
@@ -232,6 +251,7 @@ export class App implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.pedidosService.pararMonitoramento();
     this.destroy$.next();
     this.destroy$.complete();
   }
@@ -250,7 +270,16 @@ export class App implements OnInit, OnDestroy {
   }
 
   mostrarNotificacoes(): void {
-    this.ui.mostrarToast('Você tem 1 pedido aguardando aprovação', 'aviso');
+    if (this.notificacoes <= 0) {
+      this.ui.mostrarToast('Nenhum pedido aguardando aprovação no momento.', 'aviso');
+      return;
+    }
+
+    this.ui.mostrarToast(`Você tem ${this.notificacoes} pedido(s) aguardando aprovação.`, 'aviso');
+    const sessao = this.auth.getSessao();
+    if (sessao?.estabelecimentoId) {
+      this.router.navigate([`/${sessao.estabelecimentoId}/PainelEstabelecimento/pedidos`]);
+    }
   }
 
   alternarTema(): void {
@@ -261,6 +290,13 @@ export class App implements OnInit, OnDestroy {
 
   private aplicarTema(): void {
     document.documentElement.setAttribute('data-theme', this.tema);
+  }
+
+  private tocarAlertaPedido(): void {
+    try {
+      const audio = new Audio('data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAESsAACJWAAACABAAZGF0YQAAAAA=');
+      void audio.play();
+    } catch {}
   }
 
   rotaClienteAtual(): boolean {

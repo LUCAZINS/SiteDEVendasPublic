@@ -109,10 +109,17 @@ export class EstabelecimentoService {
       formData.append('Nome', payload.nomeEstabelecimento);
       formData.append('Email', payload.email);
       formData.append('Senha', payload.senha);
+      formData.append('Documento', payload.documento);
       formData.append('Telefone', payload.telefone);
       formData.append('Endereco', payload.endereco);
       formData.append('CorTema', payload.corPrincipal);
       formData.append('Slug', payload.nomeEstabelecimento);
+      if (payload.logoFile) {
+        formData.append('Logo', payload.logoFile);
+      }
+      if (payload.bannerFile) {
+        formData.append('Banner', payload.bannerFile);
+      }
 
       await firstValueFrom(
         this.http.post(`${this.apiBase}/Auth/estabelecimento`, formData)
@@ -155,12 +162,16 @@ export class EstabelecimentoService {
       );
 
       this.config$.next(this.normalizarConfiguracao(config));
-      this.sincronizarStatusComHorarioAtual();
+      if (this.statusPersistido !== null) {
+        this.sincronizarStatusComHorarioAtual();
+      }
     } catch (error: any) {
       console.error('Erro ao carregar configuração:', error);
       const config: ConfiguracaoLoja = this.criarConfiguracaoPadrao(estabelecimentoId);
       this.config$.next(this.normalizarConfiguracao(config));
-      this.sincronizarStatusComHorarioAtual();
+      if (this.statusPersistido !== null) {
+        this.sincronizarStatusComHorarioAtual();
+      }
     }
   }
 
@@ -261,8 +272,10 @@ export class EstabelecimentoService {
       localStorage.removeItem('quiosque-loja-status');
 
       if (sessao.estabelecimentoId) {
-        void this.carregarEstabelecimento(sessao.estabelecimentoId);
-        void this.carregarConfiguracao(sessao.estabelecimentoId);
+        void (async () => {
+          await this.carregarEstabelecimento(sessao.estabelecimentoId!);
+          await this.carregarConfiguracao(sessao.estabelecimentoId!);
+        })();
       }
     }
   }
@@ -346,7 +359,7 @@ export class EstabelecimentoService {
   }
 
   private ehStatusManual(status: StatusLoja): boolean {
-    return status === 'Pausado' || status === 'EncerradoManualmente';
+    return status === 'Aberto' || status === 'Pausado' || status === 'EncerradoManualmente';
   }
 
   private diaSemanaAtual(): string {
@@ -423,6 +436,7 @@ export class EstabelecimentoService {
       nome: '',
       whatsapp: '',
       instagram: '',
+      documento: '',
       endereco: '',
       taxaEntrega: 0,
       raioEntrega: 0,

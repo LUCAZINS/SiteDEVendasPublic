@@ -113,6 +113,7 @@ namespace BackEndSite1.Controllers
 
             estabelecimento.Nome = request.Nome;
             estabelecimento.Email = request.Email;
+            estabelecimento.Documento = request.Documento;
             estabelecimento.GoogleId = request.GoogleId;
             estabelecimento.Slug = await EnsureUniqueSlugAsync(
                 string.IsNullOrWhiteSpace(request.Slug) ? request.Nome : request.Slug,
@@ -129,6 +130,17 @@ namespace BackEndSite1.Controllers
             if (request.Imagem != null && request.Imagem.Length > 0)
             {
                 estabelecimento.ImagemUrl = await _cloudinaryService.UploadImagem(request.Imagem);
+            }
+
+            if (request.Logo != null && request.Logo.Length > 0)
+            {
+                estabelecimento.LogoUrl = await _cloudinaryService.UploadImagem(request.Logo);
+                estabelecimento.ImagemUrl = estabelecimento.LogoUrl;
+            }
+
+            if (request.Banner != null && request.Banner.Length > 0)
+            {
+                estabelecimento.BannerUrl = await _cloudinaryService.UploadImagem(request.Banner);
             }
 
             if (estabelecimento.EstabelecimentoId == 0)
@@ -160,6 +172,10 @@ namespace BackEndSite1.Controllers
             estabelecimento.TaxaEntrega = request.TaxaEntrega;
             estabelecimento.Telefone = request.Whatsapp;
             estabelecimento.Endereco = request.Endereco;
+            estabelecimento.Documento = request.Documento;
+            estabelecimento.LogoUrl = string.IsNullOrWhiteSpace(request.Logo) ? null : request.Logo;
+            estabelecimento.BannerUrl = string.IsNullOrWhiteSpace(request.Banner) ? null : request.Banner;
+            estabelecimento.ImagemUrl = estabelecimento.LogoUrl ?? estabelecimento.ImagemUrl;
             estabelecimento.ConfiguracaoJson = JsonSerializer.Serialize(request);
             estabelecimento.ConfiguracaoInicialConcluida = true;
 
@@ -212,9 +228,10 @@ namespace BackEndSite1.Controllers
             configuracao.Slug = string.IsNullOrWhiteSpace(configuracao.Slug) ? estabelecimento.Slug : configuracao.Slug;
             configuracao.CorTema = string.IsNullOrWhiteSpace(configuracao.CorTema) ? estabelecimento.CorTema : configuracao.CorTema;
             configuracao.Whatsapp = string.IsNullOrWhiteSpace(configuracao.Whatsapp) ? estabelecimento.Telefone : configuracao.Whatsapp;
+            configuracao.Documento = string.IsNullOrWhiteSpace(configuracao.Documento) ? estabelecimento.Documento : configuracao.Documento;
             configuracao.Endereco = string.IsNullOrWhiteSpace(configuracao.Endereco) ? estabelecimento.Endereco : configuracao.Endereco;
-            configuracao.Logo = string.IsNullOrWhiteSpace(configuracao.Logo) ? estabelecimento.ImagemUrl : configuracao.Logo;
-            configuracao.Banner ??= string.Empty;
+            configuracao.Logo = string.IsNullOrWhiteSpace(configuracao.Logo) ? (estabelecimento.LogoUrl ?? estabelecimento.ImagemUrl) : configuracao.Logo;
+            configuracao.Banner = string.IsNullOrWhiteSpace(configuracao.Banner) ? (estabelecimento.BannerUrl ?? string.Empty) : configuracao.Banner;
             if (configuracao.Horarios.Count == 0)
             {
                 configuracao.Horarios = CriarHorariosPadrao();

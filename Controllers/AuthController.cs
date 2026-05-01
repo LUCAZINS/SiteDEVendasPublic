@@ -110,7 +110,7 @@ namespace BackEndSite1.Controllers
                         Slug = estabelecimento.Slug,
                     Email = estabelecimento.Email,
                     Nome = estabelecimento.Nome,
-                    ImagemUrl = estabelecimento.ImagemUrl,
+                    ImagemUrl = estabelecimento.LogoUrl ?? estabelecimento.ImagemUrl,
                     StatusEstabelecimento = estabelecimento.Status,
                     TipoAcessoPermitido = estabelecimento.TipoAcessoPermitido,
                     TemDelivery = estabelecimento.TemDelivery,
@@ -217,7 +217,7 @@ namespace BackEndSite1.Controllers
                 Slug = estabelecimento.Slug,
                 Email = estabelecimento.Email,
                 Nome = estabelecimento.Nome,
-                ImagemUrl = estabelecimento.ImagemUrl,
+                ImagemUrl = estabelecimento.LogoUrl ?? estabelecimento.ImagemUrl,
                 StatusEstabelecimento = estabelecimento.Status,
                 TipoAcessoPermitido = estabelecimento.TipoAcessoPermitido,
                 TemDelivery = estabelecimento.TemDelivery,
@@ -242,6 +242,7 @@ namespace BackEndSite1.Controllers
                 EstabelecimentoId = request.EstabelecimentoId,
                 Nome = request.Nome,
                 Email = request.Email,
+                Documento = request.Documento,
                 GoogleId = request.GoogleId,
                 SenhaHash = HashPassword(request.Senha),
                 CorTema = string.IsNullOrWhiteSpace(request.CorTema) ? "#7bdff2" : request.CorTema,
@@ -263,6 +264,17 @@ namespace BackEndSite1.Controllers
             if (request.Imagem != null && request.Imagem.Length > 0)
             {
                 estabelecimento.ImagemUrl = await _cloudinaryService.UploadImagem(request.Imagem);
+            }
+
+            if (request.Logo != null && request.Logo.Length > 0)
+            {
+                estabelecimento.LogoUrl = await _cloudinaryService.UploadImagem(request.Logo);
+                estabelecimento.ImagemUrl = estabelecimento.LogoUrl;
+            }
+
+            if (request.Banner != null && request.Banner.Length > 0)
+            {
+                estabelecimento.BannerUrl = await _cloudinaryService.UploadImagem(request.Banner);
             }
 
             _context.estabelecimentos.Add(estabelecimento);
@@ -347,6 +359,7 @@ namespace BackEndSite1.Controllers
 
             estabelecimento.Nome = request.Nome;
             estabelecimento.Email = request.Email;
+            estabelecimento.Documento = request.Documento;
             estabelecimento.GoogleId = request.GoogleId;
             estabelecimento.Slug = await EnsureUniqueSlugAsync(
                 string.IsNullOrWhiteSpace(request.Slug) ? request.Nome : request.Slug,
@@ -367,6 +380,26 @@ namespace BackEndSite1.Controllers
             if (request.Imagem != null && request.Imagem.Length > 0)
             {
                 estabelecimento.ImagemUrl = await _cloudinaryService.UploadImagem(request.Imagem);
+            }
+
+            if (request.RemoverLogo)
+            {
+                estabelecimento.LogoUrl = null;
+                estabelecimento.ImagemUrl = null;
+            }
+            else if (request.Logo != null && request.Logo.Length > 0)
+            {
+                estabelecimento.LogoUrl = await _cloudinaryService.UploadImagem(request.Logo);
+                estabelecimento.ImagemUrl = estabelecimento.LogoUrl;
+            }
+
+            if (request.RemoverBanner)
+            {
+                estabelecimento.BannerUrl = null;
+            }
+            else if (request.Banner != null && request.Banner.Length > 0)
+            {
+                estabelecimento.BannerUrl = await _cloudinaryService.UploadImagem(request.Banner);
             }
 
             _context.Entry(estabelecimento).State = EntityState.Modified;

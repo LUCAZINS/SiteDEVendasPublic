@@ -12,12 +12,18 @@ namespace BackEndSite1.models
         public string? ChaveAcesso { get; set; }
         public string? PdfDanfePath { get; set; }
         public string? XmlPath { get; set; }
+        public string? ArquivoNotaPath { get; set; }
+        public string? Descricao { get; set; }
+        public string? ClienteNome { get; set; }
+        public string? ClienteDocumento { get; set; }
+        public string? ClienteCpf { get; set; }
+        public string? ClienteCnpj { get; set; }
         public string? ObservacoesFiscais { get; set; }
         public DateTime CriadoEm { get; set; } = DateTime.UtcNow;
         public DateTime AtualizadoEm { get; set; } = DateTime.UtcNow;
         public DateTime? EmitidaEm { get; set; }
         public DateTime? CanceladaEm { get; set; }
 
-        public HistoricoVendas? Pedido { get; set; }
+        public Pedido? Pedido { get; set; }
     }
 }

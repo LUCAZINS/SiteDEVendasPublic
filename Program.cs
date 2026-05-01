@@ -78,6 +78,13 @@ using (var scope = app.Services.CreateScope())
     context.Database.ExecuteSqlRaw("ALTER TABLE \"estabelecimentos\" ADD COLUMN IF NOT EXISTS \"TemPagamentoAutomatico\" boolean NOT NULL DEFAULT false;");
     context.Database.ExecuteSqlRaw("ALTER TABLE \"estabelecimentos\" ADD COLUMN IF NOT EXISTS \"StatusLoja\" integer NOT NULL DEFAULT 0;");
     context.Database.ExecuteSqlRaw("ALTER TABLE \"estabelecimentos\" ADD COLUMN IF NOT EXISTS \"SenhaHash\" text NOT NULL DEFAULT '';");
+    context.Database.ExecuteSqlRaw("ALTER TABLE \"estabelecimentos\" ADD COLUMN IF NOT EXISTS \"Documento\" text NULL;");
+    context.Database.ExecuteSqlRaw("ALTER TABLE \"estabelecimentos\" ADD COLUMN IF NOT EXISTS \"LogoUrl\" text NULL;");
+    context.Database.ExecuteSqlRaw("ALTER TABLE \"estabelecimentos\" ADD COLUMN IF NOT EXISTS \"BannerUrl\" text NULL;");
+    context.Database.ExecuteSqlRaw("ALTER TABLE \"Cliente\" ADD COLUMN IF NOT EXISTS \"Email\" text NULL;");
+    context.Database.ExecuteSqlRaw("ALTER TABLE \"Cliente\" ADD COLUMN IF NOT EXISTS \"SenhaHash\" text NOT NULL DEFAULT '';");
+    context.Database.ExecuteSqlRaw("ALTER TABLE \"Cliente\" ADD COLUMN IF NOT EXISTS \"ClienteToken\" text NOT NULL DEFAULT '';");
+    context.Database.ExecuteSqlRaw("ALTER TABLE \"Cliente\" ADD COLUMN IF NOT EXISTS \"Anonimo\" boolean NOT NULL DEFAULT false;");
     context.Database.ExecuteSqlRaw(@"
         DO $$
         DECLARE fk_record record;
@@ -141,17 +148,89 @@ using (var scope = app.Services.CreateScope())
             ""PdfDanfePath"" text NULL,
             ""XmlPath"" text NULL,
             ""ObservacoesFiscais"" text NULL,
+            ""ArquivoNotaPath"" text NULL,
+            ""Descricao"" text NULL,
+            ""ClienteNome"" text NULL,
+            ""ClienteDocumento"" text NULL,
+            ""ClienteCpf"" text NULL,
+            ""ClienteCnpj"" text NULL,
             ""CriadoEm"" timestamp with time zone NOT NULL DEFAULT NOW(),
             ""AtualizadoEm"" timestamp with time zone NOT NULL DEFAULT NOW(),
             ""EmitidaEm"" timestamp with time zone NULL,
-            ""CanceladaEm"" timestamp with time zone NULL,
-            CONSTRAINT ""FK_NotasFiscaisManuais_HistoricoVendas_PedidoId"" FOREIGN KEY (""PedidoId"") REFERENCES ""HistoricoVendas""(""Id"") ON DELETE CASCADE
+            ""CanceladaEm"" timestamp with time zone NULL
         );
     ");
+
+    context.Database.ExecuteSqlRaw("ALTER TABLE \"NotasFiscaisManuais\" ADD COLUMN IF NOT EXISTS \"ArquivoNotaPath\" text NULL;");
+    context.Database.ExecuteSqlRaw("ALTER TABLE \"NotasFiscaisManuais\" ADD COLUMN IF NOT EXISTS \"Descricao\" text NULL;");
+    context.Database.ExecuteSqlRaw("ALTER TABLE \"NotasFiscaisManuais\" ADD COLUMN IF NOT EXISTS \"ClienteNome\" text NULL;");
+    context.Database.ExecuteSqlRaw("ALTER TABLE \"NotasFiscaisManuais\" ADD COLUMN IF NOT EXISTS \"ClienteDocumento\" text NULL;");
+    context.Database.ExecuteSqlRaw("ALTER TABLE \"NotasFiscaisManuais\" ADD COLUMN IF NOT EXISTS \"ClienteCpf\" text NULL;");
+    context.Database.ExecuteSqlRaw("ALTER TABLE \"NotasFiscaisManuais\" ADD COLUMN IF NOT EXISTS \"ClienteCnpj\" text NULL;");
+    context.Database.ExecuteSqlRaw("ALTER TABLE \"NotasFiscaisManuais\" DROP CONSTRAINT IF EXISTS \"FK_NotasFiscaisManuais_HistoricoVendas_PedidoId\";");
 
     context.Database.ExecuteSqlRaw(@"
         CREATE INDEX IF NOT EXISTS ""IX_NotasFiscaisManuais_EstabelecimentoId_PedidoId""
         ON ""NotasFiscaisManuais"" (""EstabelecimentoId"", ""PedidoId"");
+    ");
+
+    context.Database.ExecuteSqlRaw(@"
+        CREATE TABLE IF NOT EXISTS ""Pedidos"" (
+            ""Id"" serial PRIMARY KEY,
+            ""EstabelecimentoId"" integer NOT NULL,
+            ""Numero"" text NOT NULL,
+            ""ClienteNome"" text NOT NULL DEFAULT '',
+            ""ClienteToken"" text NOT NULL DEFAULT '',
+            ""ClienteTelefone"" text NOT NULL DEFAULT '',
+            ""ClienteEmail"" text NOT NULL DEFAULT '',
+            ""TipoEntrega"" text NOT NULL DEFAULT 'Retirada',
+            ""EnderecoEntrega"" text NULL,
+            ""Observacoes"" text NULL,
+            ""Subtotal"" numeric(10,2) NOT NULL DEFAULT 0,
+            ""TaxaEntrega"" numeric(10,2) NOT NULL DEFAULT 0,
+            ""Total"" numeric(10,2) NOT NULL DEFAULT 0,
+            ""EstimadoEmMinutos"" integer NOT NULL DEFAULT 0,
+            ""Status"" integer NOT NULL DEFAULT 0,
+            ""MotivoRecusa"" text NULL,
+            ""CriadoEm"" timestamp with time zone NOT NULL DEFAULT NOW(),
+            ""AtualizadoEm"" timestamp with time zone NOT NULL DEFAULT NOW()
+        );
+    ");
+
+    context.Database.ExecuteSqlRaw("ALTER TABLE \"Pedidos\" ADD COLUMN IF NOT EXISTS \"ClienteToken\" text NOT NULL DEFAULT '';");
+
+    context.Database.ExecuteSqlRaw(@"
+        CREATE TABLE IF NOT EXISTS ""PedidoItens"" (
+            ""Id"" serial PRIMARY KEY,
+            ""PedidoId"" integer NOT NULL,
+            ""ProdutoId"" integer NOT NULL,
+            ""TamanhoId"" integer NULL,
+            ""ProdutoNome"" text NOT NULL DEFAULT '',
+            ""TamanhoNome"" text NULL,
+            ""Quantidade"" integer NOT NULL DEFAULT 1,
+            ""PrecoUnitario"" numeric(10,2) NOT NULL DEFAULT 0,
+            ""Subtotal"" numeric(10,2) NOT NULL DEFAULT 0,
+            ""Observacoes"" text NULL,
+            CONSTRAINT ""FK_PedidoItens_Pedidos_PedidoId"" FOREIGN KEY (""PedidoId"") REFERENCES ""Pedidos""(""Id"") ON DELETE CASCADE
+        );
+    ");
+
+    context.Database.ExecuteSqlRaw(@"
+        CREATE INDEX IF NOT EXISTS ""IX_Pedidos_EstabelecimentoId_CriadoEm""
+        ON ""Pedidos"" (""EstabelecimentoId"", ""CriadoEm"");
+    ");
+
+    context.Database.ExecuteSqlRaw(@"
+        DO $$
+        BEGIN
+            IF NOT EXISTS (
+                SELECT 1 FROM pg_constraint WHERE conname = 'FK_NotasFiscaisManuais_Pedidos_PedidoId'
+            ) THEN
+                ALTER TABLE ""NotasFiscaisManuais""
+                ADD CONSTRAINT ""FK_NotasFiscaisManuais_Pedidos_PedidoId""
+                FOREIGN KEY (""PedidoId"") REFERENCES ""Pedidos""(""Id"") ON DELETE CASCADE NOT VALID;
+            END IF;
+        END $$;
     ");
 
     var storesWithoutSlug = context.estabelecimentos

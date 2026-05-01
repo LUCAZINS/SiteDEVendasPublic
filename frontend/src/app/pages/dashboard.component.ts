@@ -1,9 +1,10 @@
 import { Component, OnInit, OnDestroy, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { RouterLink } from '@angular/router';
 import { UiService } from '../services/ui.service';
 import { EstabelecimentoService } from '../services/estabelecimento.service';
 import { AuthService } from '../services/auth.service';
-import { DashboardService } from '../services/produtos.service';
+import { DashboardService, ClientesService } from '../services/produtos.service';
 import { PedidosService } from '../services/pedidos.service';
 import { ConfiguracaoLoja, DashboardMetricas, VendasPorPeriodo, ProdutoMaisVendido, Pedido, StatusLoja } from '../models';
 import { Subject } from 'rxjs';
@@ -12,7 +13,7 @@ import { takeUntil } from 'rxjs/operators';
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, RouterLink],
   template: `
     <div class="dashboard-container">
       <!-- Header com Operações -->
@@ -47,6 +48,46 @@ import { takeUntil } from 'rxjs/operators';
           <div class="time-info">
             <p>Horário atual: <strong>{{ horaAtual }}</strong></p>
             <p *ngIf="statusLoja === 'Aberto' && proximoFechamento">Próximo fechamento: <strong>{{ proximoFechamento }}</strong></p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Clientes Cadastrados -->
+      <section class="clients" *ngIf="clientesCadastrados.length > 0">
+        <div class="card clients-card">
+          <div class="section-header">
+            <div>
+              <h3>Clientes Cadastrados</h3>
+              <p>Últimos registros vinculados ao estabelecimento</p>
+            </div>
+            <a [routerLink]="['/', estabelecimentoId, 'PainelEstabelecimento', 'clientes']" class="link-more">Ver todos →</a>
+          </div>
+
+          <div class="table-scroll">
+            <table class="clients-table">
+              <thead>
+                <tr>
+                  <th>Nome</th>
+                  <th>Email</th>
+                  <th>Telefone</th>
+                  <th>Cidade</th>
+                  <th>Observação</th>
+                  <th>Total Gasto</th>
+                  <th>Pedidos</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr *ngFor="let c of clientesCadastrados">
+                  <td>{{ c.nome || 'Cliente anônimo' }}</td>
+                  <td>{{ c.email || '-' }}</td>
+                  <td>{{ c.telefone || '-' }}</td>
+                  <td>{{ c.cidade || '-' }}</td>
+                  <td>{{ c.observacao || '-' }}</td>
+                  <td>R$ {{ c.totalGasto | number: '1.2-2' }}</td>
+                  <td>{{ c.pedidosRealizados }}</td>
+                </tr>
+              </tbody>
+            </table>
           </div>
         </div>
       </section>
@@ -131,8 +172,8 @@ import { takeUntil } from 'rxjs/operators';
         <div class="card chart-card">
           <h3>Vendas por Dia (Últimos 7 dias)</h3>
           <div class="simple-chart">
-            <div *ngFor="let venda of vendasPorPeriodo" class="bar-item">
-              <div class="bar" [style.height.%]="(venda.valor / 3850) * 100"></div>
+            <div *ngFor="let venda of vendasPorPeriodo" class="bar-item" [title]="formatarMoeda(venda.valor)">
+              <div class="bar" [style.height.%]="alturaBarraVendas(venda.valor)"></div>
               <span class="label">{{ venda.data | slice: 5 }}</span>
               <span class="value">R$ {{ venda.valor | number: '1.2-2' }}</span>
             </div>
@@ -141,11 +182,17 @@ import { takeUntil } from 'rxjs/operators';
 
         <div class="card chart-card">
           <h3>Produtos Mais Vendidos</h3>
-          <div class="products-chart">
+          <div class="empty-chart" *ngIf="produtosMaisVendidos.length === 0">
+            Nenhum produto vendido no período.
+          </div>
+          <div class="products-chart" *ngIf="produtosMaisVendidos.length > 0">
             <div *ngFor="let produto of produtosMaisVendidos" class="product-item">
               <div class="product-info">
                 <p class="product-name">{{ produto.nome }}</p>
                 <p class="product-qty">{{ produto.quantidade }} unidades</p>
+                <div class="product-progress">
+                  <span [style.width.%]="larguraProdutoMaisVendido(produto.quantidade)"></span>
+                </div>
               </div>
               <p class="product-value">R$ {{ produto.valor | number: '1.2-2' }}</p>
             </div>
@@ -197,6 +244,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
   private readonly estabelecimento = inject(EstabelecimentoService);
   private readonly dashboard = inject(DashboardService);
   private readonly pedidos = inject(PedidosService);
+  private readonly clientesService = inject(ClientesService);
   private destroy$ = new Subject<void>();
 
   statusLoja$ = this.estabelecimento.getStatusLoja$();
@@ -204,6 +252,8 @@ export class DashboardComponent implements OnInit, OnDestroy {
   vendasPorPeriodo: VendasPorPeriodo[] = [];
   produtosMaisVendidos: ProdutoMaisVendido[] = [];
   pedidosRecentes: Pedido[] = [];
+  clientesCadastrados: import('../models').Cliente[] = [];
+  estabelecimentoId: number = 0;
   statusLoja: StatusLoja = 'Fechado';
   horaAtual = '';
   proximoFechamento = '';
@@ -239,6 +289,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
 
     const sessao = this.auth.getSessao();
     const estabelecimentoId = sessao?.estabelecimentoId ?? 0;
+    this.estabelecimentoId = estabelecimentoId;
 
     if (estabelecimentoId > 0) {
       this.dashboard.carregarMetricas(estabelecimentoId).catch(error => {
@@ -253,6 +304,10 @@ export class DashboardComponent implements OnInit, OnDestroy {
       this.pedidos.carregarPedidos(estabelecimentoId).catch(error => {
         console.error('Erro ao carregar pedidos recentes:', error);
       });
+      this.clientesService.carregarClientes(estabelecimentoId).catch(error => {
+        console.error('Erro ao carregar clientes:', error);
+      });
+      this.clientesService.getClientes$().pipe(takeUntil(this.destroy$)).subscribe(list => this.clientesCadastrados = list);
     }
 
     this.atualizarHora();
@@ -335,5 +390,27 @@ export class DashboardComponent implements OnInit, OnDestroy {
       .replace('Sábado', 'Sabado')
       .normalize('NFD')
       .replace(/[\u0300-\u036f]/g, '');
+  }
+
+  alturaBarraVendas(valor: number): number {
+    const maiorValor = Math.max(...this.vendasPorPeriodo.map(venda => venda.valor), 0);
+    if (maiorValor <= 0) {
+      return 0;
+    }
+
+    return Math.max((valor / maiorValor) * 100, valor > 0 ? 6 : 0);
+  }
+
+  larguraProdutoMaisVendido(quantidade: number): number {
+    const maiorQuantidade = Math.max(...this.produtosMaisVendidos.map(produto => produto.quantidade), 0);
+    if (maiorQuantidade <= 0) {
+      return 0;
+    }
+
+    return Math.max((quantidade / maiorQuantidade) * 100, quantidade > 0 ? 8 : 0);
+  }
+
+  formatarMoeda(valor: number): string {
+    return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(valor);
   }
 }

@@ -992,55 +992,123 @@ export class CategoriasComponent implements OnInit, OnDestroy {
   standalone: true,
   imports: [CommonModule, FormsModule],
   template: `
-    <div class="container">
-      <div class="section-header">
-        <h1>Clientes</h1>
-      </div>
+    <div class="clientes-page">
+      <section class="hero card">
+        <div>
+          <p class="eyebrow">Gestão do estabelecimento</p>
+          <h1>Clientes</h1>
+          <p class="subtitle">Consulte os clientes cadastrados, edite observações e mantenha o histórico organizado.</p>
+        </div>
 
-      <div class="card filters">
-        <input type="text" placeholder="Buscar clientes..." [(ngModel)]="busca" (ngModelChange)="filtrar()" />
-      </div>
+        <div class="hero-metrics">
+          <div class="metric">
+            <span class="metric-label">Total</span>
+            <strong>{{ totalClientes }}</strong>
+          </div>
+          <div class="metric">
+            <span class="metric-label">Com observação</span>
+            <strong>{{ clientesComObservacao }}</strong>
+          </div>
+          <div class="metric accent">
+            <span class="metric-label">Filtrados</span>
+            <strong>{{ clientesFiltrados.length }}</strong>
+          </div>
+        </div>
+      </section>
 
-      <div class="card">
-        <table class="clientes-table">
-          <thead>
-            <tr>
-              <th>Nome</th>
-              <th>Telefone</th>
-              <th>Pedidos</th>
-              <th>Total Gasto</th>
-              <th>Primeiro Pedido</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr *ngFor="let cliente of clientesFiltrados">
-              <td class="nome">{{ cliente.nome }}</td>
-              <td>{{ cliente.telefone }}</td>
-              <td class="center">{{ cliente.pedidosRealizados }}</td>
-              <td class="valor">R$ {{ cliente.totalGasto | number: '1.2-2' }}</td>
-              <td>{{ cliente.dataPrimeiraPedido | date: 'dd/MM/yyyy' }}</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
+      <section class="card filtros-card">
+        <div class="search-box">
+          <span>🔎</span>
+          <input type="text" placeholder="Buscar por nome, telefone ou observação..." [(ngModel)]="busca" (ngModelChange)="filtrar()" />
+        </div>
+        <button type="button" class="btn secondary" (click)="recarregar()">Atualizar</button>
+      </section>
+
+      <section class="card table-card">
+        <div class="table-header">
+          <h2>Lista de clientes</h2>
+          <span>{{ clientesFiltrados.length }} registros</span>
+        </div>
+
+        <div class="table-scroll">
+          <table class="clientes-table">
+            <thead>
+              <tr>
+                <th>Nome</th>
+                <th>Telefone</th>
+                <th>Observação</th>
+                <th>Pedidos</th>
+                <th>Total Gasto</th>
+                <th>Primeiro Pedido</th>
+                <th>Ações</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let cliente of clientesFiltrados">
+                <td class="nome">
+                  <strong>{{ cliente.nome || 'Cliente anônimo' }}</strong>
+                  <small *ngIf="cliente.email">{{ cliente.email }}</small>
+                </td>
+                <td>{{ cliente.telefone || '-' }}</td>
+                <td>
+                  <span class="note-pill" [class.empty]="!cliente.observacao">
+                    {{ cliente.observacao || 'Sem observação' }}
+                  </span>
+                </td>
+                <td class="center">{{ cliente.pedidosRealizados }}</td>
+                <td class="valor">R$ {{ cliente.totalGasto | number: '1.2-2' }}</td>
+                <td>{{ cliente.dataPrimeiraPedido | date: 'dd/MM/yyyy' }}</td>
+                <td>
+                  <div class="row-actions">
+                    <button type="button" class="btn secondary" (click)="editarObservacao(cliente)">Editar</button>
+                    <button type="button" class="btn danger" (click)="removerCliente(cliente)">Excluir</button>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="empty-state" *ngIf="clientesFiltrados.length === 0">
+          <strong>Nenhum cliente encontrado</strong>
+          <span>Experimente outro termo de busca ou aguarde novos cadastros.</span>
+        </div>
+      </section>
     </div>
   `,
   styleUrl: './clientes.component.scss'
 })
 export class ClientesComponent implements OnInit, OnDestroy {
   private readonly clientesService = inject(ClientesService);
+  private readonly auth = inject(AuthService);
+  private readonly ui = inject(UiService);
   private destroy$ = new Subject<void>();
 
   clientes: Cliente[] = [];
   clientesFiltrados: Cliente[] = [];
   busca = '';
+  estabelecimentoId = 0;
+
+  get totalClientes(): number {
+    return this.clientes.length;
+  }
+
+  get clientesComObservacao(): number {
+    return this.clientes.filter(cliente => !!String(cliente.observacao ?? '').trim()).length;
+  }
 
   ngOnInit(): void {
     this.clientesService.getClientes$().pipe(takeUntil(this.destroy$)).subscribe(c => {
       this.clientes = c;
       this.filtrar();
     });
-    this.clientesService.carregarClientes(1);
+
+    this.estabelecimentoId = this.auth.getSessao()?.estabelecimentoId ?? 0;
+    if (this.estabelecimentoId > 0) {
+      this.clientesService.carregarClientes(this.estabelecimentoId).catch(error => {
+        console.error('Erro ao carregar clientes:', error);
+      });
+    }
   }
 
   ngOnDestroy(): void {
@@ -1050,9 +1118,66 @@ export class ClientesComponent implements OnInit, OnDestroy {
 
   filtrar(): void {
     if (this.busca) {
-      this.clientesFiltrados = this.clientes.filter(c => c.nome.toLowerCase().includes(this.busca.toLowerCase()));
+      const termo = this.busca.toLowerCase();
+      this.clientesFiltrados = this.clientes.filter(c =>
+        String(c.nome ?? '').toLowerCase().includes(termo) ||
+        String(c.telefone ?? '').toLowerCase().includes(termo) ||
+        String(c.observacao ?? '').toLowerCase().includes(termo)
+      );
     } else {
       this.clientesFiltrados = this.clientes;
+    }
+  }
+
+  async recarregar(): Promise<void> {
+    if (this.estabelecimentoId <= 0) {
+      return;
+    }
+
+    try {
+      await this.clientesService.carregarClientes(this.estabelecimentoId);
+      this.ui.mostrarToast('Clientes atualizados', 'sucesso');
+    } catch (error) {
+      console.error('Erro ao recarregar clientes:', error);
+      this.ui.mostrarToast('Erro ao atualizar clientes', 'erro');
+    }
+  }
+
+  async editarObservacao(cliente: Cliente): Promise<void> {
+    const novo = window.prompt('Observação do cliente:', cliente.observacao ?? '');
+    if (novo === null || this.estabelecimentoId <= 0) {
+      return;
+    }
+
+    try {
+      await this.clientesService.atualizarCliente(cliente.id, {
+        id: cliente.id,
+        estabelecimentoId: this.estabelecimentoId,
+        observacao: novo
+      } as any);
+      this.ui.mostrarToast('Observação atualizada', 'sucesso');
+    } catch (error) {
+      console.error('Erro ao atualizar observação:', error);
+      this.ui.mostrarToast('Erro ao atualizar observação', 'erro');
+    }
+  }
+
+  async removerCliente(cliente: Cliente): Promise<void> {
+    if (this.estabelecimentoId <= 0) {
+      return;
+    }
+
+    const confirmado = await this.ui.confirmar('Remover cliente', `Deseja remover ${cliente.nome ?? 'este cliente'}?`);
+    if (!confirmado) {
+      return;
+    }
+
+    try {
+      await this.clientesService.deletarCliente(cliente.id, this.estabelecimentoId);
+      this.ui.mostrarToast('Cliente removido', 'sucesso');
+    } catch (error) {
+      console.error('Erro ao remover cliente:', error);
+      this.ui.mostrarToast('Erro ao remover cliente', 'erro');
     }
   }
 }

@@ -9,6 +9,11 @@ export interface SalvarNotaFiscalManualPayload {
   numero?: string | null;
   serie?: string | null;
   chaveAcesso?: string | null;
+  descricao?: string | null;
+  clienteNome?: string | null;
+  clienteDocumento?: string | null;
+  clienteCpf?: string | null;
+  clienteCnpj?: string | null;
   observacoesFiscais?: string | null;
   pdfDanfe?: File | null;
   xml?: File | null;
@@ -74,6 +79,10 @@ export class NotasFiscaisService {
     return `${this.apiBase}/${notaId}/xml?estabelecimentoId=${estabelecimentoId}`;
   }
 
+  urlArquivoNota(notaId: number, estabelecimentoId: number): string {
+    return `${this.apiBase}/${notaId}/arquivo?estabelecimentoId=${estabelecimentoId}`;
+  }
+
   private toFormData(payload: SalvarNotaFiscalManualPayload): FormData {
     const formData = new FormData();
     formData.append('EstabelecimentoId', String(payload.estabelecimentoId));
@@ -81,6 +90,11 @@ export class NotasFiscaisService {
     formData.append('Numero', payload.numero ?? '');
     formData.append('Serie', payload.serie ?? '');
     formData.append('ChaveAcesso', payload.chaveAcesso ?? '');
+    formData.append('Descricao', payload.descricao ?? '');
+    formData.append('ClienteNome', payload.clienteNome ?? '');
+    formData.append('ClienteDocumento', payload.clienteDocumento ?? '');
+    formData.append('ClienteCpf', payload.clienteCpf ?? '');
+    formData.append('ClienteCnpj', payload.clienteCnpj ?? '');
     formData.append('ObservacoesFiscais', payload.observacoesFiscais ?? '');
 
     if (payload.pdfDanfe) {
