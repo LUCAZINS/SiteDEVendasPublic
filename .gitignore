@@ -1,0 +1,34 @@
+# Build outputs
+bin/
+obj/
+tmp-build-check/
+publish/
+dist/
+
+# Local SDK/cache folders
+.dotnet/
+.dotnet-home/
+.nuget/
+.vs/
+.vscode/
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/.angular/
+frontend/dev-server*.log
+npm-debug.log*
+
+# Runtime uploads and generated files
+uploads/
+wwwroot/IDdaloja/paineldocliente/
+
+# Local settings and secrets
+appsettings.Development.json
+appsettings.Local.json
+*.user
+*.suo
+
+# OS/editor noise
+.DS_Store
+Thumbs.db
